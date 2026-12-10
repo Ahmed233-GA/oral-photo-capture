@@ -1,6 +1,6 @@
 {
-  "runId": 1796922044055,
-  "patientEmail": "patient.e2e.1796922044055@example.com",
+  "runId": 1796923025713,
+  "patientEmail": "patient.e2e.1796923025713@example.com",
   "steps": {
     "step1_register_and_camera": "PASSED",
     "step8_quality_advisory_banner": "PASSED",
@@ -19,6 +19,6 @@
     "D:\\Projects File\\Google-Antigravity-Files\\01-Projects\\oral-photo-capture\\docs\\verification\\04-mobile-fallback.png"
   ],
   "status": "ALL_PASSED",
-  "sessionId": "73a80e10-ec71-440a-a49b-8c8c8e4ab8c0",
+  "sessionId": "558a5ab5-0517-4cb2-89b0-ef46db21a798",
   "consoleErrors": []
 }

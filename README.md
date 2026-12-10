@@ -90,6 +90,9 @@ cd e2e
 npm run verify
 ```
 
+### Continuous Integration (GitHub Actions)
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs `ruff`, `alembic upgrade head && alembic check`, and `pytest` against a `postgres:16.6-alpine` service container, plus frontend `lint`, `tsc --noEmit`, and `next build` on every push and pull request.
+
 ---
 
 ## Handoff Documentation

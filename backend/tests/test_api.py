@@ -1,17 +1,24 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
+from threading import Barrier
+from unittest.mock import patch
 
 import jwt
 from fastapi.testclient import TestClient
 from PIL import Image
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import Engine, func, select, text
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, sessionmaker
 
-from app.config import Settings
+from app.config import Settings, get_settings
+from app.database import get_db
+from app.main import create_app
 from app.models import OralPhoto, PhotoSession, User
 from app.poses import REQUIRED_POSE_KEYS
 from app.rate_limit import limiter
+from app.storage import LocalDiskStorage, get_storage
 
 
 def make_image_bytes(
@@ -408,3 +415,97 @@ def test_login_rate_limiting_enforced_when_enabled(client: TestClient) -> None:
     finally:
         limiter.enabled = False
         limiter.reset()
+
+
+def test_concurrent_same_pose_upload_leaves_single_row_and_zero_orphans(
+    migrated_engine: Engine,
+    test_settings: Settings,
+    upload_dir: Path,
+) -> None:
+    with migrated_engine.begin() as conn:
+        conn.execute(
+            text("TRUNCATE TABLE oral_photos, photo_sessions, users RESTART IDENTITY CASCADE")
+        )
+
+    session_factory = sessionmaker(
+        bind=migrated_engine,
+        autoflush=False,
+        autocommit=False,
+        expire_on_commit=False,
+    )
+    app = create_app(settings=test_settings)
+    storage = LocalDiskStorage(upload_dir)
+
+    def override_get_db():
+        db = session_factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_settings] = lambda: test_settings
+    app.dependency_overrides[get_storage] = lambda: storage
+
+    with TestClient(app) as base_client:
+        _, headers = register_and_login(base_client, "concurrent@example.com", "Concurrent User")
+        session_id = base_client.post("/api/v1/sessions", headers=headers).json()["id"]
+
+    img_a = make_image_bytes("JPEG", (320, 240), (10, 90, 200))
+    img_b = make_image_bytes("PNG", (360, 260), (200, 90, 10))
+    start_barrier = Barrier(2)
+
+    def send_upload(payload: tuple[str, bytes, str]) -> int:
+        fname, data, ctype = payload
+        with TestClient(app) as worker_client:
+            start_barrier.wait(timeout=5)
+            res = worker_client.post(
+                f"/api/v1/sessions/{session_id}/photos",
+                headers=headers,
+                data={"pose_key": "front_bite"},
+                files={"file": (fname, data, ctype)},
+            )
+            return res.status_code
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(send_upload, ("a.jpg", img_a, "image/jpeg")),
+            pool.submit(send_upload, ("b.png", img_b, "image/png")),
+        ]
+        codes = [f.result() for f in futures]
+
+    assert all(code == 201 for code in codes), (
+        f"Expected both concurrent uploads to succeed: {codes}"
+    )
+
+    with session_factory() as verify_db:
+        rows = verify_db.scalars(
+            select(OralPhoto).where(OralPhoto.pose_key == "front_bite")
+        ).all()
+        assert len(rows) == 1
+        disk_files = [p.name for p in upload_dir.iterdir() if p.is_file()]
+        assert disk_files == [rows[0].storage_key]
+
+
+def test_upload_integrity_error_returns_409_and_cleans_up_file(
+    client: TestClient,
+    db_session: Session,
+    upload_dir: Path,
+) -> None:
+    _, headers = register_and_login(client, "conflict@example.com", "Conflict User")
+    session_id = client.post("/api/v1/sessions", headers=headers).json()["id"]
+
+    with patch.object(
+        db_session,
+        "commit",
+        side_effect=IntegrityError("INSERT", {}, Exception("uq_oral_photos_session_pose")),
+    ):
+        res = client.post(
+            f"/api/v1/sessions/{session_id}/photos",
+            headers=headers,
+            data={"pose_key": "front_bite"},
+            files={"file": ("race.jpg", make_image_bytes("JPEG"), "image/jpeg")},
+        )
+
+    assert res.status_code == 409
+    assert [p for p in upload_dir.iterdir() if p.is_file()] == []

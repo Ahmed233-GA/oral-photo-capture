@@ -4,7 +4,10 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from app.config import Settings, get_settings
 from app.database import get_db
@@ -13,7 +16,7 @@ from app.oauth2 import get_current_user
 from app.poses import VALID_POSE_KEYS
 from app.rate_limit import limiter
 from app.schemas import OralPhotoRead
-from app.storage import StorageBackend, get_storage, validate_uploaded_image
+from app.storage import StorageBackend, ValidatedImage, get_storage, validate_uploaded_image
 
 router = APIRouter(tags=["Oral Photos"])
 
@@ -39,6 +42,116 @@ async def _read_upload_with_limit(upload: UploadFile, max_bytes: int) -> bytes:
     return b"".join(chunks)
 
 
+def _verify_session_writable(db: Session, session_id: uuid.UUID, user_id: int) -> None:
+    """Check ownership and status in a brief read transaction, then release it before I/O."""
+    try:
+        session_obj = db.get(PhotoSession, session_id)
+        if session_obj is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Photo session not found.",
+            )
+        if session_obj.user_id != user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to upload to this session.",
+            )
+        if session_obj.status == "submitted":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot modify photos after a session has been submitted.",
+            )
+    finally:
+        db.rollback()
+
+
+def _upsert_photo_record(
+    db: Session,
+    session_id: uuid.UUID,
+    user_id: int,
+    pose_key: str,
+    new_storage_key: str,
+    validated: ValidatedImage,
+    storage: StorageBackend,
+) -> tuple[OralPhoto, str | None]:
+    """Atomically upsert photo metadata under a row lock on the parent session."""
+    old_storage_key: str | None = None
+    try:
+        fresh_session = db.scalar(
+            select(PhotoSession).where(PhotoSession.id == session_id).with_for_update()
+        )
+        if fresh_session is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Photo session not found.",
+            )
+        if fresh_session.user_id != user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to upload to this session.",
+            )
+        if fresh_session.status == "submitted":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Cannot modify photos after a session has been submitted.",
+            )
+
+        old_storage_key = db.scalar(
+            select(OralPhoto.storage_key).where(
+                OralPhoto.session_id == session_id,
+                OralPhoto.pose_key == pose_key,
+            )
+        )
+
+        now = datetime.now(UTC)
+        upsert_stmt = (
+            pg_insert(OralPhoto)
+            .values(
+                id=uuid.uuid4(),
+                session_id=session_id,
+                user_id=user_id,
+                pose_key=pose_key,
+                storage_key=new_storage_key,
+                mime_type=validated.mime_type,
+                size_bytes=validated.size_bytes,
+                width_px=validated.width_px,
+                height_px=validated.height_px,
+                created_at=now,
+                updated_at=now,
+            )
+            .on_conflict_do_update(
+                constraint="uq_oral_photos_session_pose",
+                set_={
+                    "storage_key": new_storage_key,
+                    "mime_type": validated.mime_type,
+                    "size_bytes": validated.size_bytes,
+                    "width_px": validated.width_px,
+                    "height_px": validated.height_px,
+                    "updated_at": now,
+                },
+            )
+            .returning(OralPhoto.id)
+        )
+        photo_id = db.execute(upsert_stmt).scalar_one()
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        storage.delete(new_storage_key)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Concurrent photo upload conflict. Please retry.",
+        ) from exc
+    except Exception:
+        db.rollback()
+        storage.delete(new_storage_key)
+        raise
+
+    photo = db.get(OralPhoto, photo_id)
+    if photo is None:
+        raise RuntimeError("Persisted oral photo could not be reloaded.")
+    return photo, old_storage_key
+
+
 @router.post(
     "/sessions/{session_id}/photos",
     response_model=OralPhotoRead,
@@ -62,94 +175,40 @@ async def upload_session_photo(
             detail=f"Unknown pose_key '{normalized_pose}'.",
         )
 
-    # 1. Verify ownership and status in a brief read transaction, then release transaction
-    #    before performing disk I/O so Postgres rows are never locked during file writes.
-    session_obj = db.get(PhotoSession, session_id)
-    if session_obj is None:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Photo session not found.",
-        )
-    if session_obj.user_id != current_user.id:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You do not have permission to upload to this session.",
-        )
-    if session_obj.status == "submitted":
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Cannot modify photos after a session has been submitted.",
-        )
-    db.rollback()
+    # 1. Verify ownership/status in threadpool without holding an open DB transaction.
+    await run_in_threadpool(_verify_session_writable, db, session_id, current_user.id)
 
-    # 2. Read and validate untrusted binary image outside any DB transaction.
+    # 2. Stream untrusted upload asynchronously, then offload Pillow CPU work to threadpool.
     raw_bytes = await _read_upload_with_limit(file, settings.max_upload_bytes)
     await file.close()
-    validated = validate_uploaded_image(raw_bytes, settings.max_upload_bytes)
+    validated = await run_in_threadpool(
+        validate_uploaded_image,
+        raw_bytes,
+        settings.max_upload_bytes,
+    )
 
     # 3. Persist file with UUIDv4 storage_key outside open DB transaction.
-    new_storage_key = storage.save(validated.raw_bytes, validated.extension)
-    old_storage_key: str | None = None
+    new_storage_key = await run_in_threadpool(
+        storage.save,
+        validated.raw_bytes,
+        validated.extension,
+    )
 
-    # 4. Upsert photo metadata inside a short DB transaction.
-    try:
-        fresh_session = db.get(PhotoSession, session_id)
-        if fresh_session is None or fresh_session.user_id != current_user.id:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Photo session not found.",
-            )
-        if fresh_session.status == "submitted":
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="Cannot modify photos after a session has been submitted.",
-            )
-
-        existing_photo = db.scalar(
-            select(OralPhoto).where(
-                OralPhoto.session_id == session_id,
-                OralPhoto.pose_key == normalized_pose,
-            )
-        )
-
-        now = datetime.now(UTC)
-        if existing_photo is not None:
-            old_storage_key = existing_photo.storage_key
-            existing_photo.storage_key = new_storage_key
-            existing_photo.mime_type = validated.mime_type
-            existing_photo.size_bytes = validated.size_bytes
-            existing_photo.width_px = validated.width_px
-            existing_photo.height_px = validated.height_px
-            existing_photo.updated_at = now
-            photo = existing_photo
-        else:
-            photo = OralPhoto(
-                session_id=session_id,
-                user_id=current_user.id,
-                pose_key=normalized_pose,
-                storage_key=new_storage_key,
-                mime_type=validated.mime_type,
-                size_bytes=validated.size_bytes,
-                width_px=validated.width_px,
-                height_px=validated.height_px,
-                created_at=now,
-                updated_at=now,
-            )
-            db.add(photo)
-
-        db.commit()
-        db.refresh(photo)
-    except Exception:
-        db.rollback()
-        storage.delete(new_storage_key)
-        raise
+    # 4. Atomically upsert metadata in a short locked DB transaction (offloaded).
+    photo, old_storage_key = await run_in_threadpool(
+        _upsert_photo_record,
+        db,
+        session_id,
+        current_user.id,
+        normalized_pose,
+        new_storage_key,
+        validated,
+        storage,
+    )
 
     # 5. Clean up replaced file AFTER DB commit succeeds (zero orphan files).
     if old_storage_key and old_storage_key != new_storage_key:
-        storage.delete(old_storage_key)
+        await run_in_threadpool(storage.delete, old_storage_key)
 
     return photo
 
