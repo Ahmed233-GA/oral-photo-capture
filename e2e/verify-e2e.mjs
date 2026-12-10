@@ -161,9 +161,11 @@ async function run() {
       await page.getByTestId(`step-btn-${poseKey}`).click();
       await page.getByTestId("capture-shutter-btn").click();
       await page.getByTestId("staged-preview-img").waitFor({ state: "visible", timeout: 10000 });
+      await page.getByTestId("quality-check-banner").waitFor({ state: "visible", timeout: 10000 });
       await page.getByTestId("confirm-upload-btn").click();
       await page.getByTestId(`review-img-${poseKey}`).waitFor({ state: "visible", timeout: 15000 });
     }
+    results.steps.step8_quality_advisory_banner = "PASSED";
 
     const uploadColors = {
       lower_arch: [24, 148, 136],
@@ -180,9 +182,11 @@ async function run() {
         buffer: pngBuffer,
       });
       await page.getByTestId("staged-preview-img").waitFor({ state: "visible", timeout: 10000 });
+      await page.getByTestId("quality-check-banner").waitFor({ state: "visible", timeout: 10000 });
       await page.getByTestId("confirm-upload-btn").click();
       await page.getByTestId(`review-img-${poseKey}`).waitFor({ state: "visible", timeout: 15000 });
     }
+    results.steps.step8_quality_advisory_banner = "PASSED";
 
     const sessionsAfter5 = await (
       await fetch(`${API_URL}/api/v1/sessions/me`, {
@@ -299,6 +303,54 @@ async function run() {
     await page.screenshot({ path: shot3, fullPage: true });
     results.screenshots.push(shot3);
     results.steps.step7_swagger_screenshot = "PASSED";
+
+    // Step 9: Mobile viewport (390x844) + camera permission denied recovery + spoofed upload UI error
+    console.log("Step 9: Testing mobile viewport, camera-denied fallback, and spoofed-file UI error...");
+    const mobileContext = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+    });
+    const mobilePage = await mobileContext.newPage();
+    await mobilePage.addInitScript(() => {
+      Object.defineProperty(navigator, "mediaDevices", {
+        configurable: true,
+        value: {
+          getUserMedia: () =>
+            Promise.reject(new DOMException("Permission denied", "NotAllowedError")),
+        },
+      });
+    });
+
+    const mobileEmail = `mobile.e2e.${runId}@example.com`;
+    await mobilePage.goto(`${FRONTEND_URL}/capture`, { waitUntil: "networkidle" });
+    await mobilePage.getByTestId("auth-full-name").fill("Mobile Patient");
+    await mobilePage.getByTestId("auth-email").fill(mobileEmail);
+    await mobilePage.getByTestId("auth-password").fill(password);
+    await mobilePage.getByTestId("auth-submit-btn").click();
+
+    await mobilePage.getByText("Camera permission was denied", { exact: false }).waitFor({
+      state: "visible",
+      timeout: 15000,
+    });
+
+    const hasHorizontalOverflow = await mobilePage.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1
+    );
+    assert.equal(hasHorizontalOverflow, false, "Mobile /capture must have zero horizontal overflow");
+
+    // Upload a spoofed .jpg text file -> expect clear backend validation error in UI
+    await mobilePage.getByTestId("file-upload-input").setInputFiles({
+      name: "fake-image.jpg",
+      mimeType: "image/jpeg",
+      buffer: Buffer.from("not a real jpeg image payload"),
+    });
+    await mobilePage.getByTestId("confirm-upload-btn").click();
+    await mobilePage.getByTestId("workspace-error").waitFor({ state: "visible", timeout: 15000 });
+
+    const shot4 = path.join(VERIFICATION_DIR, "04-mobile-fallback.png");
+    await mobilePage.screenshot({ path: shot4, fullPage: true });
+    results.screenshots.push(shot4);
+    await mobileContext.close();
+    results.steps.step9_mobile_denied_and_spoof_ui = "PASSED";
 
     assert.equal(consoleErrors.length, 0, `Unexpected page errors: ${consoleErrors.join("; ")}`);
     results.status = "ALL_PASSED";

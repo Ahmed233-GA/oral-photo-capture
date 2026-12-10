@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -8,6 +8,7 @@ from app.config import Settings, get_settings
 from app.database import get_db
 from app.models import User
 from app.oauth2 import create_access_token, get_current_user
+from app.rate_limit import limiter
 from app.schemas import TokenResponse, UserCreate, UserRead
 from app.security import hash_password, verify_password
 
@@ -19,7 +20,12 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
     response_model=UserRead,
     status_code=status.HTTP_201_CREATED,
 )
-def register_user(payload: UserCreate, db: Session = Depends(get_db)) -> User:
+@limiter.limit("10/minute")
+def register_user(
+    request: Request,
+    payload: UserCreate,
+    db: Session = Depends(get_db),
+) -> User:
     normalized_email = payload.email.strip().lower()
     existing = db.scalar(select(User).where(User.email == normalized_email))
     if existing is not None:
@@ -47,7 +53,9 @@ def register_user(payload: UserCreate, db: Session = Depends(get_db)) -> User:
 
 
 @router.post("/login", response_model=TokenResponse)
+@limiter.limit("15/minute")
 def login_user(
+    request: Request,
     form_data: OAuth2PasswordRequestForm = Depends(),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),

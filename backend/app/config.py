@@ -24,10 +24,13 @@ class Settings(BaseSettings):
     database_url: str = Field(..., min_length=10)
     jwt_secret_key: str = Field(..., min_length=16)
     jwt_algorithm: str = "HS256"
+    jwt_issuer: str = "oral-photo-capture"
+    jwt_audience: str = "oral-photo-capture-api"
     access_token_expire_minutes: int = Field(default=60, ge=5, le=10080)
 
     upload_dir: Path = Path("/data/uploads")
     max_upload_mb: int = Field(default=10, ge=1, le=50)
+    rate_limit_enabled: bool = True
 
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 

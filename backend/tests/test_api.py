@@ -1,13 +1,17 @@
+from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from pathlib import Path
 
+import jwt
 from fastapi.testclient import TestClient
 from PIL import Image
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.config import Settings
 from app.models import OralPhoto, PhotoSession, User
 from app.poses import REQUIRED_POSE_KEYS
+from app.rate_limit import limiter
 
 
 def make_image_bytes(
@@ -149,12 +153,15 @@ def test_session_create_resume_upload_retake_delete_and_submit(
     assert files_after_retake[0].name != first_filename
     assert files_after_retake[0].name.endswith(".png")
 
-    # Download protected photo file and verify headers + exact bytes
+    # Download protected photo file and verify headers + valid decodable sanitized PNG
     dl = client.get(f"/api/v1/photos/{front_photo['id']}/file", headers=headers)
     assert dl.status_code == 200
     assert dl.headers["cache-control"] == "private, no-store"
+    assert dl.headers["x-content-type-options"] == "nosniff"
     assert dl.headers["content-type"] == "image/png"
-    assert dl.content == retake_bytes
+    with Image.open(BytesIO(dl.content)) as downloaded_img:
+        assert downloaded_img.size == (500, 400)
+        assert downloaded_img.format == "PNG"
 
     # Incomplete submit must fail with 400 listing missing poses
     incomplete_submit = client.post(f"/api/v1/sessions/{session_id}/submit", headers=headers)
@@ -289,3 +296,115 @@ def test_idor_protection_blocks_cross_user_access(client: TestClient) -> None:
     b_sessions = client.get("/api/v1/sessions/me", headers=headers_b)
     assert b_sessions.status_code == 200
     assert b_sessions.json() == []
+
+
+def test_exif_auto_orientation_and_metadata_stripping(client: TestClient) -> None:
+    _, headers = register_and_login(client, "exifpatient@example.com", "Exif Patient")
+    session_id = client.post("/api/v1/sessions", headers=headers).json()["id"]
+
+    # Create a 400x200 JPEG tagged with EXIF Orientation=6 (90 deg CW -> 200x400 upright)
+    # plus sensitive camera model tags that must be completely stripped.
+    img = Image.new("RGB", (400, 200), color=(45, 130, 175))
+    exif = img.getexif()
+    exif[274] = 6  # Orientation: Rotate 90 CW
+    exif[271] = "PrivatePhoneMaker"
+    exif[272] = "PrivatePhoneModel"
+    buf = BytesIO()
+    img.save(buf, format="JPEG", exif=exif.tobytes())
+    raw_with_exif = buf.getvalue()
+    assert b"PrivatePhoneMaker" in raw_with_exif
+
+    upload_res = client.post(
+        f"/api/v1/sessions/{session_id}/photos",
+        headers=headers,
+        data={"pose_key": "front_bite"},
+        files={"file": ("rotated_phone.jpg", raw_with_exif, "image/jpeg")},
+    )
+    assert upload_res.status_code == 201, upload_res.text
+    photo = upload_res.json()
+    # Transposed upright dimensions: 200x400
+    assert photo["width_px"] == 200
+    assert photo["height_px"] == 400
+
+    dl = client.get(f"/api/v1/photos/{photo['id']}/file", headers=headers)
+    assert dl.status_code == 200
+    assert b"PrivatePhoneMaker" not in dl.content
+    assert b"PrivatePhoneModel" not in dl.content
+    with Image.open(BytesIO(dl.content)) as saved_img:
+        assert saved_img.size == (200, 400)
+        assert len(saved_img.getexif()) == 0
+
+
+def test_jwt_rejects_expired_and_wrong_audience_and_truncated_png(
+    client: TestClient,
+    test_settings: Settings,
+) -> None:
+    user, headers = register_and_login(client, "jwtcheck@example.com", "JWT Checker")
+
+    now = datetime.now(UTC)
+    expired_token = jwt.encode(
+        {
+            "sub": str(user["id"]),
+            "iss": test_settings.jwt_issuer,
+            "aud": test_settings.jwt_audience,
+            "type": "access",
+            "iat": int((now - timedelta(hours=2)).timestamp()),
+            "exp": int((now - timedelta(hours=1)).timestamp()),
+        },
+        test_settings.jwt_secret_key,
+        algorithm=test_settings.jwt_algorithm,
+    )
+    expired_res = client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {expired_token}"},
+    )
+    assert expired_res.status_code == 401
+
+    wrong_aud_token = jwt.encode(
+        {
+            "sub": str(user["id"]),
+            "iss": test_settings.jwt_issuer,
+            "aud": "other-service-api",
+            "type": "access",
+            "iat": int(now.timestamp()),
+            "exp": int((now + timedelta(hours=1)).timestamp()),
+        },
+        test_settings.jwt_secret_key,
+        algorithm=test_settings.jwt_algorithm,
+    )
+    assert (
+        client.get(
+            "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {wrong_aud_token}"},
+        ).status_code
+        == 401
+    )
+
+    # Truncated PNG (valid PNG magic header, corrupted body) -> 400
+    session_id = client.post("/api/v1/sessions", headers=headers).json()["id"]
+    truncated_png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDRcorrupt"
+    bad_png = client.post(
+        f"/api/v1/sessions/{session_id}/photos",
+        headers=headers,
+        data={"pose_key": "front_bite"},
+        files={"file": ("broken.png", truncated_png, "image/png")},
+    )
+    assert bad_png.status_code == 400
+
+
+def test_login_rate_limiting_enforced_when_enabled(client: TestClient) -> None:
+    register_and_login(client, "ratelimit@example.com", "Rate Limited")
+    limiter.reset()
+    limiter.enabled = True
+    try:
+        statuses = []
+        for _ in range(16):
+            res = client.post(
+                "/api/v1/auth/login",
+                data={"username": "ratelimit@example.com", "password": "WrongPassword!"},
+            )
+            statuses.append(res.status_code)
+        assert 429 in statuses, f"Expected 429 Too Many Requests, got {statuses}"
+    finally:
+        limiter.enabled = False
+        limiter.reset()

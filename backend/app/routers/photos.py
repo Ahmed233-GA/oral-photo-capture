@@ -1,7 +1,7 @@
 import uuid
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,6 +11,7 @@ from app.database import get_db
 from app.models import OralPhoto, PhotoSession, User
 from app.oauth2 import get_current_user
 from app.poses import VALID_POSE_KEYS
+from app.rate_limit import limiter
 from app.schemas import OralPhotoRead
 from app.storage import StorageBackend, get_storage, validate_uploaded_image
 
@@ -43,7 +44,9 @@ async def _read_upload_with_limit(upload: UploadFile, max_bytes: int) -> bytes:
     response_model=OralPhotoRead,
     status_code=status.HTTP_201_CREATED,
 )
+@limiter.limit("60/minute")
 async def upload_session_photo(
+    request: Request,
     session_id: uuid.UUID,
     pose_key: str = Form(...),
     file: UploadFile = File(...),

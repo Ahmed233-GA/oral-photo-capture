@@ -1,21 +1,24 @@
 {
-  "runId": 1796921186800,
-  "patientEmail": "patient.e2e.1796921186800@example.com",
+  "runId": 1796922044055,
+  "patientEmail": "patient.e2e.1796922044055@example.com",
   "steps": {
     "step1_register_and_camera": "PASSED",
+    "step8_quality_advisory_banner": "PASSED",
     "step2_webcam_and_upload_5_poses": "PASSED",
     "step3_retake_no_orphans": "PASSED",
     "step4_reload_persistence": "PASSED",
     "step5_submit_session": "PASSED",
     "step6_idor_security": "PASSED",
-    "step7_swagger_screenshot": "PASSED"
+    "step7_swagger_screenshot": "PASSED",
+    "step9_mobile_denied_and_spoof_ui": "PASSED"
   },
   "screenshots": [
     "D:\\Projects File\\Google-Antigravity-Files\\01-Projects\\oral-photo-capture\\docs\\verification\\01-guided-capture.png",
     "D:\\Projects File\\Google-Antigravity-Files\\01-Projects\\oral-photo-capture\\docs\\verification\\02-review-submitted.png",
-    "D:\\Projects File\\Google-Antigravity-Files\\01-Projects\\oral-photo-capture\\docs\\verification\\03-fastapi-swagger.png"
+    "D:\\Projects File\\Google-Antigravity-Files\\01-Projects\\oral-photo-capture\\docs\\verification\\03-fastapi-swagger.png",
+    "D:\\Projects File\\Google-Antigravity-Files\\01-Projects\\oral-photo-capture\\docs\\verification\\04-mobile-fallback.png"
   ],
   "status": "ALL_PASSED",
-  "sessionId": "f0f6bb63-bffd-4fc6-a500-022c8c89f5d9",
+  "sessionId": "73a80e10-ec71-440a-a49b-8c8c8e4ab8c0",
   "consoleErrors": []
 }

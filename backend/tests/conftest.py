@@ -76,6 +76,7 @@ def test_settings(upload_dir: Path) -> Settings:
         access_token_expire_minutes=60,
         upload_dir=upload_dir,
         max_upload_mb=1,  # 1 MB cap in tests so 413 test stays fast and lightweight
+        rate_limit_enabled=False,
         cors_origins="http://localhost:3000",
     )
 

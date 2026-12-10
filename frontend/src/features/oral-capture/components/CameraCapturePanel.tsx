@@ -3,13 +3,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
   Camera,
   Check,
+  CheckCircle2,
   FlipHorizontal2,
   RefreshCw,
   SwitchCamera,
   Upload,
 } from "lucide-react";
+import { analyzeImageQuality, type ImageQualityReport } from "../lib/imageQuality";
 import type { MouthPoseConfig, OverlayShape } from "../types";
 
 interface CameraCapturePanelProps {
@@ -96,9 +99,11 @@ export function CameraCapturePanel({
   const [stagedBlob, setStagedBlob] = useState<Blob | null>(null);
   const [stagedFilename, setStagedFilename] = useState<string>(`${pose.poseKey}.jpg`);
   const [stagedPreviewUrl, setStagedPreviewUrl] = useState<string | null>(null);
+  const [qualityReport, setQualityReport] = useState<ImageQualityReport | null>(null);
 
   const clearStaged = useCallback(() => {
     setStagedBlob(null);
+    setQualityReport(null);
     setStagedPreviewUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev);
       return null;
@@ -215,6 +220,7 @@ export function CameraCapturePanel({
     setStagedBlob(blob);
     setStagedFilename(`${pose.poseKey}-camera.jpg`);
     setStagedPreviewUrl(previewUrl);
+    void analyzeImageQuality(blob).then((report) => setQualityReport(report));
   }
 
   function handleFileSelected(event: React.ChangeEvent<HTMLInputElement>) {
@@ -227,6 +233,7 @@ export function CameraCapturePanel({
     setStagedBlob(file);
     setStagedFilename(file.name || `${pose.poseKey}.jpg`);
     setStagedPreviewUrl(previewUrl);
+    void analyzeImageQuality(file).then((report) => setQualityReport(report));
   }
 
   async function handleConfirmUpload() {
@@ -327,6 +334,36 @@ export function CameraCapturePanel({
 
       {/* Action Controls */}
       <div className="mt-auto space-y-3">
+        {stagedPreviewUrl && qualityReport && (
+          <div
+            data-testid="quality-check-banner"
+            className={`rounded-xl border px-3.5 py-2.5 text-xs ${
+              qualityReport.status === "good"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : "border-amber-200 bg-amber-50 text-amber-900"
+            }`}
+          >
+            {qualityReport.status === "good" ? (
+              <div className="flex items-center gap-2 font-medium">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>Lighting and sharpness look good.</span>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                  <span>Quality Advisory (you can still retake or continue)</span>
+                </div>
+                <ul className="list-disc pl-5 text-amber-800">
+                  {qualityReport.warnings.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+
         {stagedPreviewUrl ? (
           <div className="flex flex-col gap-2 sm:flex-row">
             <button

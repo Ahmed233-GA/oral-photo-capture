@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Protocol
 
 from fastapi import Depends, HTTPException, status
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 from app.config import Settings, get_settings
 
@@ -43,14 +43,40 @@ def _has_allowed_magic_bytes(data: bytes) -> bool:
     return False
 
 
+def _sanitize_and_reencode(img: Image.Image, detected_format: str) -> tuple[bytes, int, int]:
+    """Auto-orient smartphone EXIF rotation and strip all EXIF/GPS/comment metadata.
+
+    Re-encoding verified pixels also neutralizes polyglot trailing bytes while preserving
+    high clinical image clarity.
+    """
+    oriented = ImageOps.exif_transpose(img)
+
+    if detected_format == "JPEG":
+        clean_img = oriented.convert("RGB") if oriented.mode != "RGB" else oriented.copy()
+        out = BytesIO()
+        clean_img.save(out, format="JPEG", quality=92, optimize=True)
+    elif detected_format == "PNG":
+        target_mode = "RGBA" if "A" in oriented.getbands() else "RGB"
+        clean_img = oriented.convert(target_mode)
+        out = BytesIO()
+        clean_img.save(out, format="PNG", optimize=True)
+    else:  # WEBP
+        target_mode = "RGBA" if "A" in oriented.getbands() else "RGB"
+        clean_img = oriented.convert(target_mode)
+        out = BytesIO()
+        clean_img.save(out, format="WEBP", quality=92)
+
+    width_px, height_px = clean_img.size
+    return out.getvalue(), width_px, height_px
+
+
 def validate_uploaded_image(raw_bytes: bytes, max_bytes: int) -> ValidatedImage:
-    size_bytes = len(raw_bytes)
-    if size_bytes == 0:
+    if len(raw_bytes) == 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Uploaded file is empty.",
         )
-    if size_bytes > max_bytes:
+    if len(raw_bytes) > max_bytes:
         raise HTTPException(
             status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
             detail=f"Image exceeds maximum allowed size of {max_bytes // (1024 * 1024)} MB.",
@@ -73,7 +99,7 @@ def validate_uploaded_image(raw_bytes: bytes, max_bytes: int) -> ValidatedImage:
 
         with Image.open(BytesIO(raw_bytes)) as img:
             img.load()
-            width_px, height_px = img.size
+            clean_bytes, width_px, height_px = _sanitize_and_reencode(img, detected_format)
             if width_px <= 0 or height_px <= 0:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
@@ -87,14 +113,21 @@ def validate_uploaded_image(raw_bytes: bytes, max_bytes: int) -> ValidatedImage:
             detail="File is not a valid readable JPEG, PNG, or WebP image.",
         ) from exc
 
+    if len(clean_bytes) > max_bytes:
+        limit_mb = max_bytes // (1024 * 1024)
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Sanitized image exceeds maximum allowed size of {limit_mb} MB.",
+        )
+
     mime_type, extension = ALLOWED_FORMATS[detected_format]
     return ValidatedImage(
-        raw_bytes=raw_bytes,
+        raw_bytes=clean_bytes,
         mime_type=mime_type,
         extension=extension,
         width_px=width_px,
         height_px=height_px,
-        size_bytes=size_bytes,
+        size_bytes=len(clean_bytes),
     )
 
 

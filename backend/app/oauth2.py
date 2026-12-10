@@ -20,6 +20,9 @@ def create_access_token(user_id: int, settings: Settings) -> str:
     expire = now + timedelta(minutes=settings.access_token_expire_minutes)
     payload = {
         "sub": str(user_id),
+        "iss": settings.jwt_issuer,
+        "aud": settings.jwt_audience,
+        "type": "access",
         "iat": int(now.timestamp()),
         "exp": int(expire.timestamp()),
     }
@@ -32,7 +35,12 @@ def decode_access_token(token: str, settings: Settings) -> int:
             token,
             settings.jwt_secret_key,
             algorithms=[settings.jwt_algorithm],
+            issuer=settings.jwt_issuer,
+            audience=settings.jwt_audience,
+            options={"require": ["sub", "exp", "iat", "iss", "aud"]},
         )
+        if payload.get("type") != "access":
+            raise ValueError("Invalid token type")
         subject = payload.get("sub")
         if subject is None:
             raise ValueError("Missing subject claim")
