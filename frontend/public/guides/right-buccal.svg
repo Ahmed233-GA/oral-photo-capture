@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" fill="none">
+  <rect width="480" height="320" rx="20" fill="#F0FDFA"/>
+  <rect x="18" y="18" width="444" height="284" rx="14" stroke="#99F6E4" stroke-width="2" stroke-dasharray="8 6"/>
+  <!-- Right cheek retracted shape -->
+  <path d="M384 154 C362 82, 148 76, 94 122 C78 138, 78 170, 94 186 C148 232, 362 226, 384 154 Z" fill="#FEE2E2" stroke="#F87171" stroke-width="3"/>
+  <!-- Upper right buccal teeth -->
+  <g fill="#FFFFFF" stroke="#0F766E" stroke-width="2.2">
+    <rect x="130" y="112" width="28" height="39" rx="8"/>
+    <rect x="162" y="108" width="25" height="43" rx="8"/>
+    <rect x="191" y="104" width="25" height="47" rx="8"/>
+    <rect x="220" y="101" width="26" height="50" rx="8"/>
+    <rect x="250" y="101" width="28" height="49" rx="9"/>
+    <rect x="282" y="103" width="30" height="47" rx="9"/>
+    <rect x="316" y="106" width="32" height="44" rx="9"/>
+  </g>
+  <!-- Lower right buccal teeth -->
+  <g fill="#FFFFFF" stroke="#0F766E" stroke-width="2.2">
+    <rect x="132" y="155" width="26" height="38" rx="8"/>
+    <rect x="162" y="155" width="26" height="41" rx="8"/>
+    <rect x="192" y="155" width="25" height="44" rx="8"/>
+    <rect x="221" y="155" width="25" height="46" rx="8"/>
+    <rect x="250" y="155" width="26" height="45" rx="8"/>
+    <rect x="280" y="155" width="28" height="44" rx="8"/>
+    <rect x="312" y="155" width="30" height="42" rx="8"/>
+  </g>
+  <!-- Direction arrow pointing right -->
+  <path d="M372 62 L408 62 M398 54 L408 62 L398 70" stroke="#0F766E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="358" y="66" text-anchor="end" fill="#0F766E" font-family="system-ui, sans-serif" font-size="12" font-weight="600">PULL RIGHT CHEEK BACK</text>
+  <rect x="128" y="264" width="224" height="28" rx="14" fill="#0F766E"/>
+  <text x="240" y="283" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="600">RIGHT SIDE BITE — TEETH CLOSED</text>
+</svg>

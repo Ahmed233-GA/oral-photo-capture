@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" fill="none">
+  <rect width="480" height="320" rx="20" fill="#F0FDFA"/>
+  <rect x="18" y="18" width="444" height="284" rx="14" stroke="#99F6E4" stroke-width="2" stroke-dasharray="8 6"/>
+  <!-- Upper palate background -->
+  <path d="M116 232 C116 86, 364 86, 364 232" fill="#FEE2E2" stroke="#F87171" stroke-width="3"/>
+  <path d="M148 232 C148 122, 332 122, 332 232" fill="#FECACA" opacity="0.65"/>
+  <!-- Palate ridges -->
+  <path d="M210 144 Q240 132 270 144" stroke="#F87171" stroke-width="2" stroke-linecap="round"/>
+  <path d="M198 164 Q240 152 282 164" stroke="#F87171" stroke-width="2" stroke-linecap="round"/>
+  <!-- Upper arch teeth along U-curve -->
+  <g fill="#FFFFFF" stroke="#0F766E" stroke-width="2.2">
+    <ellipse cx="132" cy="216" rx="16" ry="13"/>
+    <ellipse cx="137" cy="186" rx="15" ry="13"/>
+    <ellipse cx="149" cy="158" rx="14" ry="12"/>
+    <ellipse cx="168" cy="133" rx="13" ry="12"/>
+    <ellipse cx="192" cy="113" rx="13" ry="12"/>
+    <ellipse cx="222" cy="102" rx="15" ry="11"/>
+    <ellipse cx="258" cy="102" rx="15" ry="11"/>
+    <ellipse cx="288" cy="113" rx="13" ry="12"/>
+    <ellipse cx="312" cy="133" rx="13" ry="12"/>
+    <ellipse cx="331" cy="158" rx="14" ry="12"/>
+    <ellipse cx="343" cy="186" rx="15" ry="13"/>
+    <ellipse cx="348" cy="216" rx="16" ry="13"/>
+  </g>
+  <!-- Tilt arrow indicator -->
+  <path d="M240 54 L240 76 M232 62 L240 54 L248 62" stroke="#0F766E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="134" y="264" width="212" height="28" rx="14" fill="#0F766E"/>
+  <text x="240" y="283" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="600">UPPER ARCH — TILT HEAD BACK</text>
+</svg>

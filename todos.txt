@@ -13,10 +13,10 @@
 [x] 08. Write comprehensive pytest integration suite and verify Alembic + ruff + pytest against real PostgreSQL container
 
 ## Milestone 2 — Next.js Guided Oral Capture Frontend
-[ ] 09. Scaffold Next.js App Router + TypeScript + Tailwind CSS project with standalone output
-[ ] 10. Create 5 clean clinical SVG placeholder guides and config-driven src/features/oral-capture/config/mouthPoses.ts
-[ ] 11. Build modular oral-capture feature components (apiClient, AuthGateCard, PoseReferenceCard, CameraCapturePanel, SessionReviewGrid, OralCapturePage) and /capture route
-[ ] 12. Verify frontend with npm run lint, npx tsc --noEmit, and npm run build
+[x] 09. Scaffold Next.js App Router + TypeScript + Tailwind CSS project with standalone output
+[x] 10. Create 5 clean clinical SVG placeholder guides and config-driven src/features/oral-capture/config/mouthPoses.ts
+[x] 11. Build modular oral-capture feature components (apiClient, AuthGateCard, PoseReferenceCard, CameraCapturePanel, SessionReviewGrid, OralCapturePage) and /capture route
+[x] 12. Verify frontend with npm run lint, npx tsc --noEmit, and npm run build
 
 ## Milestone 3 — Full-Stack Docker Compose Stack
 [ ] 13. Create frontend/Dockerfile, root compose.yaml, .env.example, and local .env
