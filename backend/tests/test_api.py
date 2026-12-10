@@ -1,0 +1,291 @@
+from io import BytesIO
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+from PIL import Image
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models import OralPhoto, PhotoSession, User
+from app.poses import REQUIRED_POSE_KEYS
+
+
+def make_image_bytes(
+    fmt: str = "JPEG",
+    size: tuple[int, int] = (320, 240),
+    color: tuple[int, int, int] = (30, 120, 180),
+) -> bytes:
+    buf = BytesIO()
+    img = Image.new("RGB", size, color=color)
+    img.save(buf, format=fmt)
+    return buf.getvalue()
+
+
+def register_and_login(
+    client: TestClient,
+    email: str,
+    full_name: str,
+    password: str = "StrongPass123!",
+) -> tuple[dict, dict[str, str]]:
+    reg_res = client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "full_name": full_name, "password": password},
+    )
+    assert reg_res.status_code == 201, reg_res.text
+    reg_data = reg_res.json()
+    assert "password_hash" not in reg_data
+    assert reg_data["email"] == email.lower()
+
+    login_res = client.post(
+        "/api/v1/auth/login",
+        data={"username": email, "password": password},
+    )
+    assert login_res.status_code == 200, login_res.text
+    token = login_res.json()["access_token"]
+    return reg_data, {"Authorization": f"Bearer {token}"}
+
+
+def test_health_and_readiness(client: TestClient) -> None:
+    health = client.get("/healthz")
+    assert health.status_code == 200
+    assert health.json() == {"status": "ok"}
+
+    ready = client.get("/readyz")
+    assert ready.status_code == 200
+    assert ready.json() == {"status": "ready", "database": "ok"}
+
+
+def test_auth_register_login_me_and_duplicate_conflict(
+    client: TestClient,
+    db_session: Session,
+) -> None:
+    user_data, headers = register_and_login(client, "PatientA@Example.com", "Patient Alpha")
+
+    me_res = client.get("/api/v1/auth/me", headers=headers)
+    assert me_res.status_code == 200
+    assert me_res.json()["id"] == user_data["id"]
+    assert "password_hash" not in me_res.json()
+
+    dup_res = client.post(
+        "/api/v1/auth/register",
+        json={"email": "patienta@example.com", "full_name": "Dup", "password": "StrongPass123!"},
+    )
+    assert dup_res.status_code == 409
+
+    bad_login = client.post(
+        "/api/v1/auth/login",
+        data={"username": "patienta@example.com", "password": "WrongPassword!"},
+    )
+    assert bad_login.status_code == 401
+
+    user_count = db_session.scalar(select(func.count(User.id)))
+    assert user_count == 1
+
+
+def test_list_poses_returns_five_defaults(client: TestClient) -> None:
+    res = client.get("/api/v1/poses")
+    assert res.status_code == 200
+    poses = res.json()
+    assert len(poses) == 5
+    assert [p["pose_key"] for p in poses] == list(REQUIRED_POSE_KEYS)
+
+
+def test_session_create_resume_upload_retake_delete_and_submit(
+    client: TestClient,
+    db_session: Session,
+    upload_dir: Path,
+) -> None:
+    _, headers = register_and_login(client, "patient1@example.com", "Patient One")
+
+    # Create session and confirm second POST resumes same in_progress session
+    s1 = client.post("/api/v1/sessions", headers=headers)
+    assert s1.status_code == 201
+    session_id = s1.json()["id"]
+
+    s2 = client.post("/api/v1/sessions", headers=headers)
+    assert s2.status_code == 201
+    assert s2.json()["id"] == session_id
+
+    # Upload JPEG, PNG, WebP across poses
+    jpeg_bytes = make_image_bytes("JPEG", (400, 300), (20, 90, 140))
+    png_bytes = make_image_bytes("PNG", (350, 250), (40, 160, 120))
+    webp_bytes = make_image_bytes("WEBP", (300, 200), (100, 80, 160))
+
+    r_front = client.post(
+        f"/api/v1/sessions/{session_id}/photos",
+        headers=headers,
+        data={"pose_key": "front_bite"},
+        files={"file": ("../../evil.jpg", jpeg_bytes, "image/jpeg")},
+    )
+    assert r_front.status_code == 201, r_front.text
+    front_photo = r_front.json()
+    assert front_photo["mime_type"] == "image/jpeg"
+    assert front_photo["width_px"] == 400
+    assert front_photo["height_px"] == 300
+    assert "storage_key" not in front_photo
+
+    # Verify UUIDv4 filename on disk (client filename completely discarded)
+    files_on_disk = list(upload_dir.iterdir())
+    assert len(files_on_disk) == 1
+    first_filename = files_on_disk[0].name
+    assert "evil" not in first_filename
+    assert first_filename.endswith(".jpg")
+
+    # Retake same pose_key -> must replace row + delete old file (zero orphans)
+    retake_bytes = make_image_bytes("PNG", (500, 400), (220, 100, 50))
+    r_retake = client.post(
+        f"/api/v1/sessions/{session_id}/photos",
+        headers=headers,
+        data={"pose_key": "front_bite"},
+        files={"file": ("retake.png", retake_bytes, "image/png")},
+    )
+    assert r_retake.status_code == 201, r_retake.text
+    assert r_retake.json()["id"] == front_photo["id"]
+    assert r_retake.json()["mime_type"] == "image/png"
+    assert r_retake.json()["width_px"] == 500
+
+    files_after_retake = list(upload_dir.iterdir())
+    assert len(files_after_retake) == 1
+    assert files_after_retake[0].name != first_filename
+    assert files_after_retake[0].name.endswith(".png")
+
+    # Download protected photo file and verify headers + exact bytes
+    dl = client.get(f"/api/v1/photos/{front_photo['id']}/file", headers=headers)
+    assert dl.status_code == 200
+    assert dl.headers["cache-control"] == "private, no-store"
+    assert dl.headers["content-type"] == "image/png"
+    assert dl.content == retake_bytes
+
+    # Incomplete submit must fail with 400 listing missing poses
+    incomplete_submit = client.post(f"/api/v1/sessions/{session_id}/submit", headers=headers)
+    assert incomplete_submit.status_code == 400
+    assert "upper_arch" in incomplete_submit.json()["detail"]
+
+    # Upload remaining 4 poses (testing PNG + WebP + JPEG)
+    remaining_payloads = [
+        ("upper_arch", "upper.png", png_bytes, "image/png"),
+        ("lower_arch", "lower.webp", webp_bytes, "image/webp"),
+        ("left_buccal", "left.jpg", jpeg_bytes, "image/jpeg"),
+        ("right_buccal", "right.jpg", jpeg_bytes, "image/jpeg"),
+    ]
+    uploaded_ids = {}
+    for pose_key, fname, content, ctype in remaining_payloads:
+        res = client.post(
+            f"/api/v1/sessions/{session_id}/photos",
+            headers=headers,
+            data={"pose_key": pose_key},
+            files={"file": (fname, content, ctype)},
+        )
+        assert res.status_code == 201, res.text
+        uploaded_ids[pose_key] = res.json()["id"]
+
+    # Test delete + re-upload cleanly deletes disk file and DB row
+    del_res = client.delete(f"/api/v1/photos/{uploaded_ids['right_buccal']}", headers=headers)
+    assert del_res.status_code == 204
+    assert len(list(upload_dir.iterdir())) == 4
+
+    reupload = client.post(
+        f"/api/v1/sessions/{session_id}/photos",
+        headers=headers,
+        data={"pose_key": "right_buccal"},
+        files={"file": ("right2.jpg", jpeg_bytes, "image/jpeg")},
+    )
+    assert reupload.status_code == 201
+    assert len(list(upload_dir.iterdir())) == 5
+
+    # Submit complete session -> 200 & persisted in PostgreSQL
+    submit_res = client.post(f"/api/v1/sessions/{session_id}/submit", headers=headers)
+    assert submit_res.status_code == 200, submit_res.text
+    submitted = submit_res.json()
+    assert submitted["status"] == "submitted"
+    assert submitted["submitted_at"] is not None
+    assert len(submitted["photos"]) == 5
+
+    # Modifying a submitted session is blocked (409)
+    post_submit_upload = client.post(
+        f"/api/v1/sessions/{session_id}/photos",
+        headers=headers,
+        data={"pose_key": "front_bite"},
+        files={"file": ("late.jpg", jpeg_bytes, "image/jpeg")},
+    )
+    assert post_submit_upload.status_code == 409
+
+    # Verify PostgreSQL row counts directly
+    assert db_session.scalar(select(func.count(PhotoSession.id))) == 1
+    assert db_session.scalar(select(func.count(OralPhoto.id))) == 5
+
+
+def test_upload_rejects_spoofed_file_oversized_file_and_unknown_pose(
+    client: TestClient,
+    upload_dir: Path,
+) -> None:
+    _, headers = register_and_login(client, "validator@example.com", "Validator User")
+    session_id = client.post("/api/v1/sessions", headers=headers).json()["id"]
+
+    # Spoofed .jpg containing plain text
+    spoof_res = client.post(
+        f"/api/v1/sessions/{session_id}/photos",
+        headers=headers,
+        data={"pose_key": "front_bite"},
+        files={"file": ("spoofed.jpg", b"this is not really a jpeg image", "image/jpeg")},
+    )
+    assert spoof_res.status_code == 400
+    assert len(list(upload_dir.iterdir())) == 0
+
+    # Oversized payload (> 1 MB test limit)
+    huge_payload = b"\xff\xd8\xff" + (b"0" * (1024 * 1024 + 128))
+    oversize_res = client.post(
+        f"/api/v1/sessions/{session_id}/photos",
+        headers=headers,
+        data={"pose_key": "front_bite"},
+        files={"file": ("huge.jpg", huge_payload, "image/jpeg")},
+    )
+    assert oversize_res.status_code == 413
+    assert len(list(upload_dir.iterdir())) == 0
+
+    # Unknown pose_key
+    valid_jpeg = make_image_bytes("JPEG")
+    bad_pose_res = client.post(
+        f"/api/v1/sessions/{session_id}/photos",
+        headers=headers,
+        data={"pose_key": "invalid_pose"},
+        files={"file": ("ok.jpg", valid_jpeg, "image/jpeg")},
+    )
+    assert bad_pose_res.status_code == 400
+    assert len(list(upload_dir.iterdir())) == 0
+
+
+def test_idor_protection_blocks_cross_user_access(client: TestClient) -> None:
+    _, headers_a = register_and_login(client, "alice@example.com", "Alice Patient")
+    _, headers_b = register_and_login(client, "bob@example.com", "Bob Intruder")
+
+    session_a = client.post("/api/v1/sessions", headers=headers_a).json()["id"]
+    photo_a = client.post(
+        f"/api/v1/sessions/{session_a}/photos",
+        headers=headers_a,
+        data={"pose_key": "front_bite"},
+        files={"file": ("alice.jpg", make_image_bytes("JPEG"), "image/jpeg")},
+    ).json()["id"]
+
+    # Unauthenticated access -> 401
+    assert client.get(f"/api/v1/photos/{photo_a}/file").status_code == 401
+
+    # User B cannot read, upload to, download, delete, or submit User A's resources -> 403
+    assert client.get(f"/api/v1/sessions/{session_a}", headers=headers_b).status_code == 403
+    assert client.get(f"/api/v1/photos/{photo_a}/file", headers=headers_b).status_code == 403
+    assert client.delete(f"/api/v1/photos/{photo_a}", headers=headers_b).status_code == 403
+    assert client.post(f"/api/v1/sessions/{session_a}/submit", headers=headers_b).status_code == 403
+    assert (
+        client.post(
+            f"/api/v1/sessions/{session_a}/photos",
+            headers=headers_b,
+            data={"pose_key": "upper_arch"},
+            files={"file": ("intruder.jpg", make_image_bytes("JPEG"), "image/jpeg")},
+        ).status_code
+        == 403
+    )
+
+    # User B's own /sessions/me list must not include User A's session
+    b_sessions = client.get("/api/v1/sessions/me", headers=headers_b)
+    assert b_sessions.status_code == 200
+    assert b_sessions.json() == []

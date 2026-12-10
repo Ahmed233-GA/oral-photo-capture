@@ -6,11 +6,11 @@
 [x] 03. Inspect all 3 assigned YouTube courses online (zero video downloads) and write docs/course-blueprint.md
 
 ## Milestone 1 — PostgreSQL Schema, Alembic & FastAPI Backend
-[ ] 04. Build backend core modules (config.py, database.py, models.py, schemas.py, poses.py)
-[ ] 05. Implement auth & security isolation (security.py, oauth2.py) and safe image storage (storage.py with Pillow magic-byte check)
-[ ] 06. Implement /api/v1 routers (auth, poses, sessions, photos) and main.py (/healthz, /readyz, CORS, lifespan)
-[ ] 07. Configure Alembic migrations and backend Dockerfile (python:3.12-slim, non-root user)
-[ ] 08. Write comprehensive pytest integration suite and verify Alembic + ruff + pytest against real PostgreSQL container
+[x] 04. Build backend core modules (config.py, database.py, models.py, schemas.py, poses.py)
+[x] 05. Implement auth & security isolation (security.py, oauth2.py) and safe image storage (storage.py with Pillow magic-byte check)
+[x] 06. Implement /api/v1 routers (auth, poses, sessions, photos) and main.py (/healthz, /readyz, CORS, lifespan)
+[x] 07. Configure Alembic migrations and backend Dockerfile (python:3.12-slim, non-root user)
+[x] 08. Write comprehensive pytest integration suite and verify Alembic + ruff + pytest against real PostgreSQL container
 
 ## Milestone 2 — Next.js Guided Oral Capture Frontend
 [ ] 09. Scaffold Next.js App Router + TypeScript + Tailwind CSS project with standalone output
