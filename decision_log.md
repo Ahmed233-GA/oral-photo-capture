@@ -53,7 +53,12 @@ Every autonomous design choice, assumption, and environment finding is recorded 
 - **Reason:** Matches Course 2 directly and makes FastAPI Swagger `/docs` "Authorize" button work out of the box for the team lead's manual testing.
 - **How to Change Later:** Keep or add a JSON login route in `backend/app/routers/auth.py` if needed.
 
+### D7. Security & Verification Fixes Applied During Build
+- **Next.js CVE Patch (`15.2.4` -> `15.5.29`):** Upgraded `next` and `eslint-config-next` to `15.5.29` after npm flagged CVE-2025-66478 during Milestone 2 dependency install.
+- **Continuous `<video>` Mount in `CameraCapturePanel.tsx`:** Kept `<video>` mounted continuously while overlaying the staged preview image on top (`z-10`) after headless Playwright E2E caught that unmounting `<video>` during preview dropped `srcObject` on subsequent poses.
+- **Alembic Schema Parity:** Removed redundant `uq_users_email` constraint in `0001_initial_schema.py` (since `ix_users_email` is already a unique index) so `alembic check` reports zero drift.
+
 ---
 
 ## MORNING QUEUE
-*(Empty — no unresolved blockers so far.)*
+*(Empty — all Milestones 0 through 4 passed with zero unresolved blockers.)*

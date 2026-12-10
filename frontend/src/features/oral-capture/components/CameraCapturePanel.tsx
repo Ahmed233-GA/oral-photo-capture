@@ -278,27 +278,28 @@ export function CameraCapturePanel({
         </div>
       </div>
 
-      {/* Viewport */}
+      {/* Viewport: keep <video> mounted continuously so MediaStream stays active across poses/retakes */}
       <div className="relative mb-4 aspect-[3/2] w-full overflow-hidden rounded-xl bg-slate-950">
+        <video
+          ref={videoRef}
+          autoPlay
+          playsInline
+          muted
+          data-testid="camera-video"
+          className={`h-full w-full object-cover ${
+            mirrored ? "-scale-x-100" : ""
+          } ${cameraState === "ready" && !stagedPreviewUrl ? "opacity-100" : "opacity-0"}`}
+        />
+
         {stagedPreviewUrl ? (
           <img
             src={stagedPreviewUrl}
             alt={`Captured preview for ${pose.title}`}
             data-testid="staged-preview-img"
-            className="h-full w-full object-contain"
+            className="absolute inset-0 z-10 h-full w-full bg-slate-950 object-contain"
           />
         ) : (
           <>
-            <video
-              ref={videoRef}
-              autoPlay
-              playsInline
-              muted
-              data-testid="camera-video"
-              className={`h-full w-full object-cover ${
-                mirrored ? "-scale-x-100" : ""
-              } ${cameraState === "ready" ? "opacity-100" : "opacity-0"}`}
-            />
             {cameraState === "ready" && <AlignmentOverlay shape={pose.overlayShape} />}
             {cameraState === "starting" && !disabled && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-300">
