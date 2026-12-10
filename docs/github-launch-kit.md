@@ -17,7 +17,7 @@ fastapi nextjs postgresql docker-compose dental telemedicine medical-imaging ale
 
 ## 4. Push Commands (Run Only When Ready)
 ```powershell
-git remote add origin https://github.com/ahmedatia-cyber/oral-photo-capture.git
+git remote add origin https://github.com/Ahmed233-GA/oral-photo-capture.git
 git branch -M main
 git push -u origin main
 ```

@@ -2,7 +2,7 @@
 
 A standalone, drop-in dental photo capture module built with **Next.js 15**, **FastAPI**, **PostgreSQL 16**, **Alembic**, and **Docker Compose**. Patients match 5 guided mouth angles using a live camera or file picker, and photos are validated, EXIF-stripped, and stored privately under their account.
 
-[![CI](https://github.com/ahmedatia-cyber/oral-photo-capture/actions/workflows/ci.yml/badge.svg)](https://github.com/ahmedatia-cyber/oral-photo-capture/actions/workflows/ci.yml)
+[![CI](https://github.com/Ahmed233-GA/oral-photo-capture/actions/workflows/ci.yml/badge.svg)](https://github.com/Ahmed233-GA/oral-photo-capture/actions/workflows/ci.yml)
 ![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)
 ![Next.js 15](https://img.shields.io/badge/Next.js-15.5-000000?logo=nextdotjs&logoColor=white)
