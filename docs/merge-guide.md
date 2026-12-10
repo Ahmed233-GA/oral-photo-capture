@@ -29,12 +29,23 @@ docker compose up --build -d
    import { OralCapturePage } from "@/features/oral-capture/OralCapturePage";
 
    export default function CaptureRoutePage() {
-     // Pass your existing app's bearer token to skip the standalone AuthGateCard:
-     return <OralCapturePage externalToken={yourExistingAuthToken} />;
+     // Option A — Bearer token from your existing auth context (skips AuthGateCard & /auth/me failure):
+     return (
+       <OralCapturePage
+         externalToken={yourExistingAuthToken}
+         externalUser={{ full_name: currentUser.name, email: currentUser.email }}
+         apiBaseUrl="" // optional: use "" for same-origin proxy, or omit to read NEXT_PUBLIC_API_BASE_URL
+         requireConsent={true} // set false if your host app already records consent upstream
+       />
+     );
+
+     // Option B — HttpOnly cookie auth (sends credentials: "include" without JS bearer token):
+     // return <OralCapturePage useCookieAuth apiBaseUrl="" externalUser={currentUser} />;
    }
    ```
-4. **Configure API base URL:** Set `NEXT_PUBLIC_API_BASE_URL` to your main FastAPI origin (or leave relative if proxied behind the same domain).
+4. **Configure API base URL:** Set `NEXT_PUBLIC_API_BASE_URL` to your main FastAPI origin, or set `NEXT_PUBLIC_API_BASE_URL=""` (or pass `apiBaseUrl=""`) when proxied behind the same domain.
 5. **Install icons dependency (if not already installed):** `lucide-react`.
+6. **Optional clean handoff branch:** Personal learning/tracking files (`todos.txt`, `progress.md`, `decision_log.md`, `docs/course-blueprint.md`, `docs/study-cheat-sheet.md`) live at the repo root / `docs/` for study reference and are not imported by `backend/` or `frontend/` — omit them when copying `backend/` and `frontend/src/features/oral-capture/` into your main project.
 
 ---
 

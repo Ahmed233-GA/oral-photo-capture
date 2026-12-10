@@ -11,22 +11,45 @@ import { ApiError, createOralCaptureApiClient } from "./lib/apiClient";
 import type { PhotoSessionRead, PoseKey, TokenResponse, UserRead } from "./types";
 
 const TOKEN_STORAGE_KEY = "oral_capture_jwt";
+const CONSENT_STORAGE_KEY = "oral_capture_consent_v1";
 
 export interface OralCapturePageProps {
   /**
-   * Optional merge hook for the team lead's main app:
-   * pass an already-authenticated bearer token to bypass the standalone AuthGateCard.
+   * Optional merge hook: pass an already-authenticated bearer token to bypass AuthGateCard
+   * and skip hard dependency on standalone `/api/v1/auth/me`.
    */
   externalToken?: string | null;
+  /**
+   * Optional merge hook: set true when the host app authenticates via HttpOnly cookies
+   * (`credentials: "include"`) instead of passing a JS bearer token.
+   */
+  useCookieAuth?: boolean;
+  /**
+   * Optional merge hook: override API base URL (`""` for same-origin relative proxying).
+   */
+  apiBaseUrl?: string;
+  /** Optional display identity when host app manages auth outside standalone `/auth/me`. */
+  externalUser?: { full_name: string; email?: string } | null;
+  /**
+   * Show pre-capture patient photo consent check before enabling camera/upload.
+   * Defaults to true; set false if the host app already records consent upstream.
+   */
+  requireConsent?: boolean;
   /** Optional callback triggered once a patient submits their full capture session. */
   onSessionSubmitted?: (session: PhotoSessionRead) => void;
 }
 
 export function OralCapturePage({
   externalToken = null,
+  useCookieAuth = false,
+  apiBaseUrl,
+  externalUser = null,
+  requireConsent = true,
   onSessionSubmitted,
 }: OralCapturePageProps) {
   const [storedToken, setStoredToken] = useState<string | null>(null);
+  const [consentAccepted, setConsentAccepted] = useState(!requireConsent);
+  const [consentChecked, setConsentChecked] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
   const [user, setUser] = useState<UserRead | null>(null);
@@ -39,44 +62,86 @@ export function OralCapturePage({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const isHostManagedAuth = Boolean(externalToken) || useCookieAuth;
+
   useEffect(() => {
-    if (!externalToken && typeof window !== "undefined") {
-      const saved = window.localStorage.getItem(TOKEN_STORAGE_KEY);
-      if (saved) setStoredToken(saved);
+    if (typeof window !== "undefined") {
+      if (!isHostManagedAuth) {
+        const saved = window.localStorage.getItem(TOKEN_STORAGE_KEY);
+        if (saved) setStoredToken(saved);
+      }
+      if (requireConsent && window.sessionStorage.getItem(CONSENT_STORAGE_KEY) === "accepted") {
+        setConsentAccepted(true);
+      }
     }
     setHydrated(true);
-  }, [externalToken]);
+  }, [isHostManagedAuth, requireConsent]);
 
   const activeToken = externalToken ?? storedToken;
+  const isAuthenticated = useCookieAuth || Boolean(activeToken);
 
   const apiClient = useMemo(
-    () => createOralCaptureApiClient(() => activeToken),
-    [activeToken]
+    () =>
+      createOralCaptureApiClient(() => activeToken, {
+        apiBaseUrl,
+        useCookieAuth,
+      }),
+    [activeToken, apiBaseUrl, useCookieAuth]
   );
 
   const handleLogout = useCallback(() => {
     if (typeof window !== "undefined") {
       window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+      window.sessionStorage.removeItem(CONSENT_STORAGE_KEY);
     }
     setStoredToken(null);
     setUser(null);
     setSession(null);
     setErrorMessage(null);
     setStatusMessage(null);
-  }, []);
+    if (requireConsent) {
+      setConsentAccepted(false);
+      setConsentChecked(false);
+    }
+  }, [requireConsent]);
 
   const loadWorkspace = useCallback(async () => {
-    if (!activeToken) return;
+    if (!isAuthenticated) return;
     setLoadingSession(true);
     setErrorMessage(null);
 
     try {
-      const [me, existingSessions] = await Promise.all([
-        apiClient.getMe(),
-        apiClient.listMySessions(),
-      ]);
-      setUser(me);
+      const sessionsPromise = apiClient.listMySessions();
 
+      // In host-managed auth mode (externalToken / cookie auth), the host app may omit
+      // standalone `/api/v1/auth/me`, so treat profile fetch as optional rather than fatal.
+      if (isHostManagedAuth) {
+        const [existingSessions, maybeMe] = await Promise.all([
+          sessionsPromise,
+          apiClient.getMe().catch(() => null),
+        ]);
+        if (maybeMe) {
+          setUser(maybeMe);
+        }
+        await hydrateSession(existingSessions);
+      } else {
+        const [me, existingSessions] = await Promise.all([apiClient.getMe(), sessionsPromise]);
+        setUser(me);
+        await hydrateSession(existingSessions);
+      }
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401 && !isHostManagedAuth) {
+        handleLogout();
+      } else if (err instanceof ApiError) {
+        setErrorMessage(err.message);
+      } else {
+        setErrorMessage("Could not connect to the Oral Photo Capture API.");
+      }
+    } finally {
+      setLoadingSession(false);
+    }
+
+    async function hydrateSession(existingSessions: PhotoSessionRead[]) {
       const inProgress = existingSessions.find((s) => s.status === "in_progress");
       let chosenSession: PhotoSessionRead;
 
@@ -90,30 +155,19 @@ export function OralCapturePage({
 
       setSession(chosenSession);
 
-      // Focus the first missing pose automatically so patients flow smoothly step-by-step.
       const capturedKeys = new Set(chosenSession.photos.map((p) => p.pose_key));
       const nextMissing = MOUTH_POSES.find((p) => !capturedKeys.has(p.poseKey));
       if (nextMissing) {
         setActivePoseKey(nextMissing.poseKey);
       }
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        handleLogout();
-      } else if (err instanceof ApiError) {
-        setErrorMessage(err.message);
-      } else {
-        setErrorMessage("Could not connect to the Oral Photo Capture API.");
-      }
-    } finally {
-      setLoadingSession(false);
     }
-  }, [activeToken, apiClient, handleLogout]);
+  }, [apiClient, handleLogout, isAuthenticated, isHostManagedAuth]);
 
   useEffect(() => {
-    if (hydrated && activeToken) {
+    if (hydrated && isAuthenticated) {
       void loadWorkspace();
     }
-  }, [hydrated, activeToken, loadWorkspace]);
+  }, [hydrated, isAuthenticated, loadWorkspace]);
 
   function handleAuthenticated(tokenResponse: TokenResponse) {
     if (typeof window !== "undefined") {
@@ -124,8 +178,16 @@ export function OralCapturePage({
     setStatusMessage(`Signed in as ${tokenResponse.user.full_name}.`);
   }
 
-  async function handleUploadConfirmed(blob: Blob, filename: string) {
-    if (!session) return;
+  function handleAcceptConsent() {
+    if (!consentChecked) return;
+    if (typeof window !== "undefined") {
+      window.sessionStorage.setItem(CONSENT_STORAGE_KEY, "accepted");
+    }
+    setConsentAccepted(true);
+  }
+
+  async function handleUploadConfirmed(blob: Blob, filename: string): Promise<boolean> {
+    if (!session) return false;
     setUploading(true);
     setErrorMessage(null);
     setStatusMessage(null);
@@ -152,12 +214,14 @@ export function OralCapturePage({
       if (nextMissing) {
         setActivePoseKey(nextMissing.poseKey);
       }
+      return true;
     } catch (err) {
       if (err instanceof ApiError) {
         setErrorMessage(err.message);
       } else {
-        setErrorMessage("Failed to upload photo. Please try again.");
+        setErrorMessage("Failed to upload photo. Your preview was kept so you can retry.");
       }
+      return false;
     } finally {
       setUploading(false);
     }
@@ -211,6 +275,9 @@ export function OralCapturePage({
     }
   }
 
+  const displayName = user?.full_name ?? externalUser?.full_name ?? null;
+  const displayEmail = user?.email ?? externalUser?.email ?? null;
+
   const activePoseIndex = Math.max(
     0,
     MOUTH_POSES.findIndex((p) => p.poseKey === activePoseKey)
@@ -237,15 +304,17 @@ export function OralCapturePage({
             </div>
           </div>
 
-          {user && (
+          {isAuthenticated && (
             <div className="flex items-center gap-3">
-              <div className="hidden text-right sm:block">
-                <p className="text-sm font-medium text-slate-800" data-testid="user-full-name">
-                  {user.full_name}
-                </p>
-                <p className="text-xs text-slate-500">{user.email}</p>
-              </div>
-              {!externalToken && (
+              {displayName && (
+                <div className="hidden text-right sm:block">
+                  <p className="text-sm font-medium text-slate-800" data-testid="user-full-name">
+                    {displayName}
+                  </p>
+                  {displayEmail && <p className="text-xs text-slate-500">{displayEmail}</p>}
+                </div>
+              )}
+              {!isHostManagedAuth && (
                 <button
                   type="button"
                   data-testid="logout-btn"
@@ -264,7 +333,7 @@ export function OralCapturePage({
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
         {!hydrated ? (
           <div className="py-16 text-center text-sm text-slate-500">Loading workspace...</div>
-        ) : !activeToken ? (
+        ) : !isAuthenticated ? (
           <div className="py-6">
             <AuthGateCard apiClient={apiClient} onAuthenticated={handleAuthenticated} />
           </div>
@@ -272,6 +341,54 @@ export function OralCapturePage({
           <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm">
             Loading your capture session...
           </div>
+        ) : requireConsent && !consentAccepted && session.status !== "submitted" ? (
+          <section
+            data-testid="consent-gate-card"
+            className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+          >
+            <div className="mb-4 flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-clinical-50 text-clinical-700">
+                <ShieldCheck className="h-6 w-6" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-slate-900">
+                  Clinical Photo Privacy &amp; Consent
+                </h2>
+                <p className="text-sm text-slate-500">
+                  Please confirm before opening your camera or uploading mouth photos.
+                </p>
+              </div>
+            </div>
+
+            <ul className="mb-5 space-y-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
+              <li>• Your oral photos are stored privately under your authenticated account.</li>
+              <li>• Location and device EXIF metadata are automatically removed on upload.</li>
+              <li>• You can retake or delete any photo before clicking Submit.</li>
+            </ul>
+
+            <label className="mb-5 flex cursor-pointer items-start gap-3 text-sm text-slate-800">
+              <input
+                type="checkbox"
+                data-testid="consent-checkbox"
+                checked={consentChecked}
+                onChange={(e) => setConsentChecked(e.target.checked)}
+                className="mt-1 h-4 w-4 rounded border-slate-300 text-clinical-700 focus:ring-clinical-600"
+              />
+              <span>
+                I consent to capturing and uploading these oral photos for dental assessment.
+              </span>
+            </label>
+
+            <button
+              type="button"
+              data-testid="consent-continue-btn"
+              disabled={!consentChecked}
+              onClick={handleAcceptConsent}
+              className="w-full rounded-xl bg-clinical-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-clinical-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
+            >
+              Continue to Guided Capture
+            </button>
+          </section>
         ) : (
           <>
             {/* Status & Error Banners */}

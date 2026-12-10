@@ -8,6 +8,64 @@ export interface ImageQualityReport {
 const DARK_THRESHOLD = 45;
 const OVEREXPOSED_THRESHOLD = 238;
 const BLUR_THRESHOLD = 25;
+const MAX_UPLOAD_DIMENSION = 2048;
+const COMPRESS_TRIGGER_BYTES = 2 * 1024 * 1024;
+
+/**
+ * Downscales very high-megapixel smartphone photos (>2048px or >2 MB) to a clean JPEG
+ * before upload so 12-48MP phone shots stay well inside server limits while keeping sharp detail.
+ * Non-decodable files (e.g. spoofed text files) are returned untouched so server validation rejects them.
+ */
+export async function compressImageForUpload(
+  blob: Blob,
+  filename: string
+): Promise<{ blob: Blob; filename: string }> {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return { blob, filename };
+  }
+
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = () => reject(new Error("Image could not be decoded"));
+      element.src = objectUrl;
+    });
+
+    const width = img.naturalWidth;
+    const height = img.naturalHeight;
+    const maxEdge = Math.max(width, height);
+    if (maxEdge <= MAX_UPLOAD_DIMENSION && blob.size <= COMPRESS_TRIGGER_BYTES) {
+      return { blob, filename };
+    }
+
+    const scale = maxEdge > MAX_UPLOAD_DIMENSION ? MAX_UPLOAD_DIMENSION / maxEdge : 1;
+    const targetW = Math.max(1, Math.round(width * scale));
+    const targetH = Math.max(1, Math.round(height * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return { blob, filename };
+
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+    const compressed = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.9)
+    );
+    if (!compressed || compressed.size >= blob.size) {
+      return { blob, filename };
+    }
+
+    const cleanName = filename.replace(/\.[^.]+$/, "") + ".jpg";
+    return { blob: compressed, filename: cleanName };
+  } catch {
+    return { blob, filename };
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
 
 /**
  * Lightweight zero-dependency client-side image quality check.

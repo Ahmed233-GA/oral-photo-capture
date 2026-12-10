@@ -12,14 +12,19 @@ import {
   SwitchCamera,
   Upload,
 } from "lucide-react";
-import { analyzeImageQuality, type ImageQualityReport } from "../lib/imageQuality";
+import {
+  analyzeImageQuality,
+  compressImageForUpload,
+  type ImageQualityReport,
+} from "../lib/imageQuality";
 import type { MouthPoseConfig, OverlayShape } from "../types";
 
 interface CameraCapturePanelProps {
   pose: MouthPoseConfig;
   disabled: boolean;
   uploading: boolean;
-  onUploadConfirmed: (blob: Blob, filename: string) => Promise<void>;
+  /** Returns true when upload succeeded; false keeps the staged photo visible for retry. */
+  onUploadConfirmed: (blob: Blob, filename: string) => Promise<boolean>;
 }
 
 function AlignmentOverlay({ shape }: { shape: OverlayShape }) {
@@ -238,8 +243,11 @@ export function CameraCapturePanel({
 
   async function handleConfirmUpload() {
     if (!stagedBlob) return;
-    await onUploadConfirmed(stagedBlob, stagedFilename);
-    clearStaged();
+    const prepared = await compressImageForUpload(stagedBlob, stagedFilename);
+    const succeeded = await onUploadConfirmed(prepared.blob, prepared.filename);
+    if (succeeded) {
+      clearStaged();
+    }
   }
 
   return (

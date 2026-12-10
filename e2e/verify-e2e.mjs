@@ -131,6 +131,9 @@ async function run() {
     await page.getByTestId("auth-submit-btn").click();
 
     await page.getByTestId("user-full-name").waitFor({ state: "visible", timeout: 15000 });
+    await page.getByTestId("consent-gate-card").waitFor({ state: "visible", timeout: 15000 });
+    await page.getByTestId("consent-checkbox").check();
+    await page.getByTestId("consent-continue-btn").click();
     await page.getByTestId("capture-shutter-btn").waitFor({ state: "visible", timeout: 15000 });
 
     // Wait for fake webcam stream to be active
@@ -326,6 +329,9 @@ async function run() {
     await mobilePage.getByTestId("auth-email").fill(mobileEmail);
     await mobilePage.getByTestId("auth-password").fill(password);
     await mobilePage.getByTestId("auth-submit-btn").click();
+    await mobilePage.getByTestId("consent-gate-card").waitFor({ state: "visible", timeout: 15000 });
+    await mobilePage.getByTestId("consent-checkbox").check();
+    await mobilePage.getByTestId("consent-continue-btn").click();
 
     await mobilePage.getByText("Camera permission was denied", { exact: false }).waitFor({
       state: "visible",
@@ -338,6 +344,7 @@ async function run() {
     assert.equal(hasHorizontalOverflow, false, "Mobile /capture must have zero horizontal overflow");
 
     // Upload a spoofed .jpg text file -> expect clear backend validation error in UI
+    // AND verify the staged controls remain visible (not silently wiped on upload failure).
     await mobilePage.getByTestId("file-upload-input").setInputFiles({
       name: "fake-image.jpg",
       mimeType: "image/jpeg",
@@ -345,6 +352,8 @@ async function run() {
     });
     await mobilePage.getByTestId("confirm-upload-btn").click();
     await mobilePage.getByTestId("workspace-error").waitFor({ state: "visible", timeout: 15000 });
+    await mobilePage.getByTestId("retake-staged-btn").waitFor({ state: "visible", timeout: 5000 });
+    results.steps.step10_staged_preserved_on_error = "PASSED";
 
     const shot4 = path.join(VERIFICATION_DIR, "04-mobile-fallback.png");
     await mobilePage.screenshot({ path: shot4, fullPage: true });

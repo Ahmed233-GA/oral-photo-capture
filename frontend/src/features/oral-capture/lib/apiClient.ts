@@ -8,6 +8,17 @@ import type {
 
 export type AuthTokenProvider = () => string | null;
 
+export interface ApiClientOptions {
+  /**
+   * Override API base URL.
+   * Pass `""` (empty string) to use same-origin relative URLs (e.g. behind a Next.js/Nginx proxy).
+   * When omitted (`undefined`), falls back to NEXT_PUBLIC_API_BASE_URL or http://127.0.0.1:8000.
+   */
+  apiBaseUrl?: string;
+  /** Set true when the host app authenticates via HttpOnly session cookies instead of Bearer JWT. */
+  useCookieAuth?: boolean;
+}
+
 export class ApiError extends Error {
   status: number;
 
@@ -20,9 +31,18 @@ export class ApiError extends Error {
 
 const DEFAULT_API_BASE = "http://127.0.0.1:8000";
 
-export function getApiBaseUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
-  return (configured || DEFAULT_API_BASE).replace(/\/+$/, "");
+export function getApiBaseUrl(override?: string): string {
+  if (override !== undefined) {
+    const trimmed = override.trim();
+    return trimmed === "/" ? "" : trimmed.replace(/\/+$/, "");
+  }
+  const envValue = process.env.NEXT_PUBLIC_API_BASE_URL;
+  // Explicit empty string or "/" means same-origin relative proxying.
+  if (envValue !== undefined) {
+    const trimmed = envValue.trim();
+    return trimmed === "/" ? "" : trimmed.replace(/\/+$/, "");
+  }
+  return DEFAULT_API_BASE;
 }
 
 async function parseErrorDetail(response: Response): Promise<string> {
@@ -41,8 +61,12 @@ async function parseErrorDetail(response: Response): Promise<string> {
   return response.statusText || `Request failed with status ${response.status}`;
 }
 
-export function createOralCaptureApiClient(getAuthToken: AuthTokenProvider) {
-  const baseUrl = getApiBaseUrl();
+export function createOralCaptureApiClient(
+  getAuthToken: AuthTokenProvider,
+  options: ApiClientOptions = {}
+) {
+  const baseUrl = getApiBaseUrl(options.apiBaseUrl);
+  const credentials: RequestCredentials = options.useCookieAuth ? "include" : "same-origin";
 
   async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers = new Headers(init.headers);
@@ -54,6 +78,7 @@ export function createOralCaptureApiClient(getAuthToken: AuthTokenProvider) {
     const response = await fetch(`${baseUrl}${path}`, {
       ...init,
       headers,
+      credentials,
       cache: "no-store",
     });
 
@@ -150,6 +175,7 @@ export function createOralCaptureApiClient(getAuthToken: AuthTokenProvider) {
       const response = await fetch(`${baseUrl}/api/v1/photos/${photoId}/file`, {
         method: "GET",
         headers,
+        credentials,
         cache: "no-store",
       });
 
