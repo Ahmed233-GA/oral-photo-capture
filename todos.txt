@@ -1,0 +1,28 @@
+# Atomic Verifiable Task List — Oral Photo Capture Module
+
+## Milestone 0 — Workspace Init & Online Course Mastery
+[x] 01. Initialize project directory on D:, local git repo (main branch), and .gitignore
+[x] 02. Verify Docker, Compose, Node.js, npm, and D:-drive Playwright browser paths
+[x] 03. Inspect all 3 assigned YouTube courses online (zero video downloads) and write docs/course-blueprint.md
+
+## Milestone 1 — PostgreSQL Schema, Alembic & FastAPI Backend
+[ ] 04. Build backend core modules (config.py, database.py, models.py, schemas.py, poses.py)
+[ ] 05. Implement auth & security isolation (security.py, oauth2.py) and safe image storage (storage.py with Pillow magic-byte check)
+[ ] 06. Implement /api/v1 routers (auth, poses, sessions, photos) and main.py (/healthz, /readyz, CORS, lifespan)
+[ ] 07. Configure Alembic migrations and backend Dockerfile (python:3.12-slim, non-root user)
+[ ] 08. Write comprehensive pytest integration suite and verify Alembic + ruff + pytest against real PostgreSQL container
+
+## Milestone 2 — Next.js Guided Oral Capture Frontend
+[ ] 09. Scaffold Next.js App Router + TypeScript + Tailwind CSS project with standalone output
+[ ] 10. Create 5 clean clinical SVG placeholder guides and config-driven src/features/oral-capture/config/mouthPoses.ts
+[ ] 11. Build modular oral-capture feature components (apiClient, AuthGateCard, PoseReferenceCard, CameraCapturePanel, SessionReviewGrid, OralCapturePage) and /capture route
+[ ] 12. Verify frontend with npm run lint, npx tsc --noEmit, and npm run build
+
+## Milestone 3 — Full-Stack Docker Compose Stack
+[ ] 13. Create frontend/Dockerfile, root compose.yaml, .env.example, and local .env
+[ ] 14. Boot full stack with docker compose up --build -d and verify healthy db, backend (/readyz, /docs), and frontend (/capture)
+
+## Milestone 4 — Headless E2E Verification, Security Audit & Handoff Docs
+[ ] 15. Run unattended headless Chromium Playwright E2E flow (fake webcam + upload fallback + retake + reload persistence + submit + IDOR check) and save 3 screenshots in docs/verification/
+[ ] 16. Run fresh-eyes security & code review audit across backend, frontend, and Docker config
+[ ] 17. Write docs/merge-guide.md, docs/study-cheat-sheet.md, and README.md; complete final git commit and verification summary
