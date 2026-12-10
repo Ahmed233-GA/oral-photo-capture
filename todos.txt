@@ -19,8 +19,8 @@
 [x] 12. Verify frontend with npm run lint, npx tsc --noEmit, and npm run build
 
 ## Milestone 3 — Full-Stack Docker Compose Stack
-[ ] 13. Create frontend/Dockerfile, root compose.yaml, .env.example, and local .env
-[ ] 14. Boot full stack with docker compose up --build -d and verify healthy db, backend (/readyz, /docs), and frontend (/capture)
+[x] 13. Create frontend/Dockerfile, root compose.yaml, .env.example, and local .env
+[x] 14. Boot full stack with docker compose up --build -d and verify healthy db, backend (/readyz, /docs), and frontend (/capture)
 
 ## Milestone 4 — Headless E2E Verification, Security Audit & Handoff Docs
 [ ] 15. Run unattended headless Chromium Playwright E2E flow (fake webcam + upload fallback + retake + reload persistence + submit + IDOR check) and save 3 screenshots in docs/verification/
