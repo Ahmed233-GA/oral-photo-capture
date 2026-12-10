@@ -20,6 +20,12 @@
   - Saved 3 verification screenshots (`docs/verification/01-guided-capture.png`, `02-review-submitted.png`, `03-fastapi-swagger.png`) + `docs/verification/e2e-results.json`.
   - Audited running containers (non-root `appuser` + `nextjs`), live Postgres constraints/indexes, `.env` gitignore, and zero video downloads.
   - Finalized `docs/merge-guide.md`, `docs/study-cheat-sheet.md`, and `README.md`.
+- [x] **Post-Build Hardening & Polish Pack (Approved)**
+  - Added EXIF auto-orientation + GPS/device metadata stripping in `backend/app/storage.py`.
+  - Added `slowapi` rate limiting (`10/min` register, `15/min` login, `60/min` upload), strict JWT `iss`/`aud`/`type` claim checks, and security headers (`9/9` pytest tests passing against real Postgres).
+  - Added zero-dependency client-side brightness & blur quality advisory check in `CameraCapturePanel.tsx`.
+  - Expanded Playwright E2E to `9/9` checks (added quality banner check, `390×844` mobile layout overflow check, camera-denied recovery UI, and spoofed-file UI error -> `docs/verification/04-mobile-fallback.png`).
+  - Generated validated interactive HTML architecture diagram (`docs/architecture-diagram.html`) via Archify (`showcase` + `browser-check` passed).
 
 ## RESUME HERE
 Project is **COMPLETE**. The full Docker Compose stack (`db`, `backend`, `frontend`) is left running and healthy for immediate morning inspection:

@@ -93,6 +93,7 @@ npm run verify
 ---
 
 ## Handoff Documentation
+- **Interactive Architecture Diagram:** [docs/architecture-diagram.html](docs/architecture-diagram.html) (standalone HTML with dark/light toggle, guided views, and SVG/PNG export)
 - **Team Lead Integration Guide:** [docs/merge-guide.md](docs/merge-guide.md)
 - **Assigned Courses Blueprint:** [docs/course-blueprint.md](docs/course-blueprint.md)
 - **Developer Study Cheat Sheet:** [docs/study-cheat-sheet.md](docs/study-cheat-sheet.md)

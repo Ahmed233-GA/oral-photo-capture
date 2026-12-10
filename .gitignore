@@ -27,6 +27,11 @@ backend/uploads/
 e2e/node_modules/
 e2e/test-results/
 e2e/playwright-report/
+.archify/
+docs/*.finalize.json
+docs/*.finalize-summary.json
+docs/*.browser-check.json
+docs/*.delivery.json
 
 # OS & editor junk
 .DS_Store

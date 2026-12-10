@@ -58,6 +58,12 @@ Every autonomous design choice, assumption, and environment finding is recorded 
 - **Continuous `<video>` Mount in `CameraCapturePanel.tsx`:** Kept `<video>` mounted continuously while overlaying the staged preview image on top (`z-10`) after headless Playwright E2E caught that unmounting `<video>` during preview dropped `srcObject` on subsequent poses.
 - **Alembic Schema Parity:** Removed redundant `uq_users_email` constraint in `0001_initial_schema.py` (since `ix_users_email` is already a unique index) so `alembic check` reports zero drift.
 
+### D8. Post-Build Quality & Hardening Pack (User Approved)
+- **EXIF Auto-Orientation & Metadata Stripping (`backend/app/storage.py`):** Applied `ImageOps.exif_transpose` and clean Pillow pixel re-encoding to fix rotated phone photos, strip patient GPS/device EXIF metadata, and neutralize trailing polyglot payloads.
+- **Rate Limiting & JWT Claim Binding (`backend/app/rate_limit.py`, `backend/app/oauth2.py`, `backend/app/main.py`):** Added `slowapi==0.1.9` limits on register (`10/min`), login (`15/min`), and upload (`60/min`), strict `iss`/`aud`/`type` JWT validation, and security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`).
+- **Client-Side Blur & Lighting Check (`frontend/src/features/oral-capture/lib/imageQuality.ts`):** Added zero-dependency Canvas Rec. 709 brightness + Laplacian variance sharpness advisory banner inside `CameraCapturePanel.tsx`.
+- **Interactive Architecture Diagram (`docs/architecture-diagram.html`):** Built and validated via Archify (`showcase` quality, real Chromium `browser-check` passed, 3 guided views).
+
 ---
 
 ## MORNING QUEUE
