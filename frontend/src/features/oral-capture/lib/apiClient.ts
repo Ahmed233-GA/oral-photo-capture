@@ -45,20 +45,52 @@ export function getApiBaseUrl(override?: string): string {
   return DEFAULT_API_BASE;
 }
 
+function localizeApiError(rawDetail: string, status: number): string {
+  const lower = rawDetail.toLowerCase();
+  if (lower.includes("already exists")) {
+    return "البريد الإلكتروني ده متسجّل قبل كده. جرّب تسجّل دخول.";
+  }
+  if (lower.includes("invalid email or password")) {
+    return "البريد الإلكتروني أو كلمة السر غلط. راجعهم وجرّب تاني.";
+  }
+  if (lower.includes("unsupported") || lower.includes("not a valid readable")) {
+    return "الملف ده مش صورة سليمة. اختار صورة بصيغة JPEG أو PNG أو WebP.";
+  }
+  if (status === 413 || lower.includes("exceeds maximum allowed size")) {
+    return "حجم الصورة كبير قوي. اختار صورة أقل من 10 ميجا.";
+  }
+  if (status === 429) {
+    return "بعتّ طلبات كتير ورا بعض. استنى دقيقة وجرّب تاني.";
+  }
+  if (lower.includes("after a session has been submitted")) {
+    return "الجلسة دي اتبعتت خلاص ومينفعش تعدّل فيها.";
+  }
+  if (lower.includes("missing required poses")) {
+    return "لسه في زوايا مطلوبة متصورتش. كمّل كل الـ 5 صور الأول.";
+  }
+  if (status === 401) {
+    return "جلسة الدخول خلصت. سجّل دخولك تاني.";
+  }
+  if (status === 403) {
+    return "مش مسموح لك تفتح البيانات دي.";
+  }
+  return rawDetail || `حصلت مشكلة في الطلب (كود ${status}).`;
+}
+
 async function parseErrorDetail(response: Response): Promise<string> {
   try {
     const data = (await response.json()) as { detail?: unknown };
     if (typeof data.detail === "string") {
-      return data.detail;
+      return localizeApiError(data.detail, response.status);
     }
     if (Array.isArray(data.detail) && data.detail.length > 0) {
       const first = data.detail[0] as { msg?: string };
-      if (first?.msg) return first.msg;
+      if (first?.msg) return localizeApiError(first.msg, response.status);
     }
   } catch {
     // Fall back to HTTP status text when response is not JSON.
   }
-  return response.statusText || `Request failed with status ${response.status}`;
+  return localizeApiError(response.statusText, response.status);
 }
 
 export function createOralCaptureApiClient(

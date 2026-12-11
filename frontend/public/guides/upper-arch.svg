@@ -24,6 +24,6 @@
   </g>
   <!-- Tilt arrow indicator -->
   <path d="M240 54 L240 76 M232 62 L240 54 L248 62" stroke="#0F766E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="134" y="264" width="212" height="28" rx="14" fill="#0F766E"/>
-  <text x="240" y="283" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="600">UPPER ARCH — TILT HEAD BACK</text>
+  <rect x="128" y="264" width="224" height="28" rx="14" fill="#0F766E"/>
+  <text x="240" y="283" text-anchor="middle" fill="#FFFFFF" font-family="Tahoma, Arial, sans-serif" font-size="13" font-weight="700">الفك العلوي — ارفع راسك لورا</text>
 </svg>

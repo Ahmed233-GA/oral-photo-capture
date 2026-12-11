@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Guided Oral Photo Capture",
+  title: "تصوير الأسنان خطوة بخطوة",
   description:
-    "Clinical guided dental and mouth photo capture module with reference poses, live webcam capture, and secure PostgreSQL storage.",
+    "صفحة إرشادية لتصوير الفم والأسنان بسهولة باستخدام الكاميرا أو رفع الصور مع حفظ آمن على حساب المريض.",
 };
 
 export default function RootLayout({
@@ -13,7 +13,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="ar" dir="rtl">
       <body className="min-h-screen font-sans antialiased">{children}</body>
     </html>
   );

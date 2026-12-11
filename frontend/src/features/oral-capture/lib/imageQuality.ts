@@ -139,12 +139,12 @@ export async function analyzeImageQuality(blob: Blob): Promise<ImageQualityRepor
 
     const warnings: string[] = [];
     if (brightness < DARK_THRESHOLD) {
-      warnings.push("Photo looks too dark — move closer to a bright front light.");
+      warnings.push("الصورة غامقة شوية — قرّب من إضاءة كويسة قدامك.");
     } else if (brightness > OVEREXPOSED_THRESHOLD) {
-      warnings.push("Photo looks overexposed — avoid harsh glare directly on the teeth.");
+      warnings.push("الإضاءة عالية قوي — ابعد عن اللمعان المباشر على الأسنان.");
     }
     if (sharpness < BLUR_THRESHOLD) {
-      warnings.push("Photo may be blurry — hold steady and retake if teeth are not crisp.");
+      warnings.push("الصورة مهزوزة شوية — ثبّت إيدك وعيدها لو الأسنان مش واضحة.");
     }
 
     return {

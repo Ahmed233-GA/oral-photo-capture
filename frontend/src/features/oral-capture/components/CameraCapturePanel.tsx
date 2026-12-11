@@ -140,7 +140,7 @@ export function CameraCapturePanel({
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
       setCameraState("error");
       setCameraError(
-        "Live camera access is unavailable in this browser context. Use the photo upload option below."
+        "الكاميرا المباشرة مش متاحة في المتصفح ده دلوقتي. تقدر ترفع صورة جاهزة من الزرار اللي تحت."
       );
       return;
     }
@@ -165,15 +165,15 @@ export function CameraCapturePanel({
       const name = err instanceof DOMException ? err.name : "";
       if (name === "NotAllowedError" || name === "PermissionDeniedError") {
         setCameraError(
-          "Camera permission was denied. Allow camera access in your browser bar and click Retry Camera, or upload a photo file below."
+          "إذن الكاميرا مرفوض. اسمح بالكاميرا من شريط المتصفح فوق ودوس «جرّب الكاميرا تاني»، أو ارفع صورة من جهازك تحت."
         );
       } else if (name === "NotFoundError") {
         setCameraError(
-          "No camera device was detected. You can still upload a clear mouth photo using the button below."
+          "ملقيناش كاميرا متوصلة على الجهاز ده. تقدر ترفع صورة واضحة لأسنانك من الزرار اللي تحت."
         );
       } else {
         setCameraError(
-          "Unable to start the live camera. Click Retry Camera or upload a photo file below."
+          "معرفناش نفتح الكاميرا دلوقتي. دوس «جرّب الكاميرا تاني» أو ارفع صورة من جهازك تحت."
         );
       }
       setCameraState("error");
@@ -255,10 +255,10 @@ export function CameraCapturePanel({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-base font-semibold text-slate-900">
-            Capture: {pose.title}
+            تصوير: {pose.title}
           </h3>
           <p className="text-xs text-slate-500">
-            Align your mouth with the guide, or upload an existing photo.
+            ظبّط بقّك جوّه الإطار المتقطّع، أو ارفع صورة جاهزة من جهازك.
           </p>
         </div>
 
@@ -272,10 +272,10 @@ export function CameraCapturePanel({
                 ? "border-clinical-200 bg-clinical-50 text-clinical-800"
                 : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             } disabled:opacity-50`}
-            title="Toggle mirrored live preview"
+            title="عكس معاينة الكاميرا زي المراية"
           >
             <FlipHorizontal2 className="h-3.5 w-3.5" />
-            Mirror
+            مراية
           </button>
 
           <button
@@ -285,10 +285,10 @@ export function CameraCapturePanel({
               setFacingMode((prev) => (prev === "user" ? "environment" : "user"))
             }
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 disabled:opacity-50"
-            title="Switch front or rear camera"
+            title="تبديل بين الكاميرا الأمامية والخلفية"
           >
             <SwitchCamera className="h-3.5 w-3.5" />
-            {facingMode === "user" ? "Front" : "Rear"}
+            {facingMode === "user" ? "أمامية" : "خلفية"}
           </button>
         </div>
       </div>
@@ -309,7 +309,7 @@ export function CameraCapturePanel({
         {stagedPreviewUrl ? (
           <img
             src={stagedPreviewUrl}
-            alt={`Captured preview for ${pose.title}`}
+            alt={`معاينة الصورة الملتقطة لزاوية ${pose.title}`}
             data-testid="staged-preview-img"
             className="absolute inset-0 z-10 h-full w-full bg-slate-950 object-contain"
           />
@@ -319,20 +319,25 @@ export function CameraCapturePanel({
             {cameraState === "starting" && !disabled && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-slate-300">
                 <Camera className="h-8 w-8 animate-pulse text-clinical-200" />
-                <span className="text-sm">Starting camera...</span>
+                <span className="text-sm">بنفتح الكاميرا...</span>
               </div>
             )}
             {cameraState === "error" && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-6 text-center">
                 <AlertCircle className="h-8 w-8 text-amber-400" />
-                <p className="max-w-sm text-sm text-slate-200">{cameraError}</p>
+                <p
+                  data-testid="camera-error-msg"
+                  className="max-w-sm text-sm leading-relaxed text-slate-200"
+                >
+                  {cameraError}
+                </p>
                 <button
                   type="button"
                   onClick={() => void startCamera()}
                   className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/25"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
-                  Retry Camera
+                  جرّب الكاميرا تاني
                 </button>
               </div>
             )}
@@ -354,15 +359,15 @@ export function CameraCapturePanel({
             {qualityReport.status === "good" ? (
               <div className="flex items-center gap-2 font-medium">
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-                <span>Lighting and sharpness look good.</span>
+                <span>الإضاءة والوضوح زي الفل.</span>
               </div>
             ) : (
               <div className="space-y-1">
                 <div className="flex items-center gap-1.5 font-semibold">
                   <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-                  <span>Quality Advisory (you can still retake or continue)</span>
+                  <span>ملاحظة سريعة على الجودة (تقدر تعيدها أو تكمل عادي)</span>
                 </div>
-                <ul className="list-disc pl-5 text-amber-800">
+                <ul className="list-disc pr-5 text-amber-800">
                   {qualityReport.warnings.map((warning) => (
                     <li key={warning}>{warning}</li>
                   ))}
@@ -382,7 +387,7 @@ export function CameraCapturePanel({
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
             >
               <RefreshCw className="h-4 w-4" />
-              Retake
+              صوّر تاني
             </button>
             <button
               type="button"
@@ -392,7 +397,7 @@ export function CameraCapturePanel({
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-clinical-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-clinical-800 disabled:opacity-60"
             >
               <Check className="h-4 w-4" />
-              {uploading ? "Uploading..." : "Use This Photo"}
+              {uploading ? "بنرفع الصورة..." : "اعتمد الصورة دي"}
             </button>
           </div>
         ) : (
@@ -405,7 +410,7 @@ export function CameraCapturePanel({
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-clinical-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-clinical-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Camera className="h-4 w-4" />
-              Capture Photo
+              التقط الصورة
             </button>
 
             <input
@@ -425,12 +430,12 @@ export function CameraCapturePanel({
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Upload className="h-4 w-4 text-clinical-700" />
-              Upload Photo Instead
+              ارفع صورة بدل الكاميرا
             </button>
           </div>
         )}
         <p className="text-center text-xs text-slate-400">
-          Accepted formats: JPEG, PNG, or WebP up to 10 MB.
+          الصيغ المسموحة: JPEG أو PNG أو WebP بحد أقصى 10 ميجا.
         </p>
       </div>
     </section>

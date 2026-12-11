@@ -86,6 +86,7 @@ export function SessionReviewGrid({
   );
   const requiredPoses = poses.filter((p) => p.required);
   const capturedRequiredCount = requiredPoses.filter((p) => photoByPose.has(p.poseKey)).length;
+  const remainingCount = requiredPoses.length - capturedRequiredCount;
   const isComplete = capturedRequiredCount === requiredPoses.length;
   const isSubmitted = session.status === "submitted";
 
@@ -93,10 +94,9 @@ export function SessionReviewGrid({
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Captured Photos Review</h2>
+          <h2 className="text-lg font-semibold text-slate-900">مراجعة الصور اللي اتصورت</h2>
           <p className="text-sm text-slate-500">
-            {capturedRequiredCount} of {requiredPoses.length} required mouth angles saved to your
-            account.
+            اتحفظ {capturedRequiredCount} من {requiredPoses.length} زوايا مطلوبة على حسابك.
           </p>
         </div>
 
@@ -107,14 +107,14 @@ export function SessionReviewGrid({
               className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3.5 py-1.5 text-sm font-semibold text-emerald-800"
             >
               <CheckCircle2 className="h-4 w-4" />
-              Session Submitted
+              تم إرسال الصور بنجاح
             </span>
             <button
               type="button"
               onClick={() => void onStartNewSession()}
               className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
-              Start New Session
+              ابدأ جلسة تصوير جديدة
             </button>
           </div>
         ) : (
@@ -127,10 +127,10 @@ export function SessionReviewGrid({
           >
             <Send className="h-4 w-4" />
             {submitting
-              ? "Submitting..."
+              ? "بنبعت الصور..."
               : isComplete
-                ? `Submit All ${requiredPoses.length} Photos`
-                : `Capture ${requiredPoses.length - capturedRequiredCount} More to Submit`}
+                ? `ابعت كل الـ ${requiredPoses.length} صور`
+                : `فاضل ${remainingCount} ${remainingCount === 1 ? "صورة" : "صور"} عشان تبعت`}
           </button>
         )}
       </div>
@@ -155,7 +155,7 @@ export function SessionReviewGrid({
                 {photo && previewUrl ? (
                   <img
                     src={previewUrl}
-                    alt={`Saved ${pose.title} photo`}
+                    alt={`صورة ${pose.title} المحفوظة`}
                     data-testid={`review-img-${pose.poseKey}`}
                     className="h-full w-full object-cover"
                   />
@@ -167,7 +167,7 @@ export function SessionReviewGrid({
                     className="flex h-full w-full flex-col items-center justify-center gap-1.5 text-slate-400 transition hover:bg-clinical-50/50 hover:text-clinical-700"
                   >
                     <Camera className="h-5 w-5" />
-                    <span className="text-xs font-medium">Not captured</span>
+                    <span className="text-xs font-medium">لسه متصورتش</span>
                   </button>
                 )}
               </div>
@@ -176,18 +176,19 @@ export function SessionReviewGrid({
                 <div className="mb-1 flex items-center justify-between gap-1">
                   <span className="text-xs font-semibold text-slate-900">{pose.title}</span>
                   {photo ? (
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" title="Saved" />
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" title="اتحفظت" />
                   ) : (
-                    <span className="h-2 w-2 rounded-full bg-slate-300" title="Pending" />
+                    <span className="h-2 w-2 rounded-full bg-slate-300" title="لسه فاضلة" />
                   )}
                 </div>
 
                 {photo ? (
                   <p className="mb-2 text-[11px] text-slate-500">
-                    {photo.width_px}x{photo.height_px} · {Math.max(1, Math.round(photo.size_bytes / 1024))} KB
+                    <span dir="ltr">{photo.width_px}×{photo.height_px}</span> ·{" "}
+                    {Math.max(1, Math.round(photo.size_bytes / 1024))} كيلوبايت
                   </p>
                 ) : (
-                  <p className="mb-2 text-[11px] text-slate-400">Required angle</p>
+                  <p className="mb-2 text-[11px] text-slate-400">زاوية مطلوبة</p>
                 )}
 
                 {!isSubmitted && (
@@ -199,7 +200,7 @@ export function SessionReviewGrid({
                       className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                     >
                       <RotateCcw className="h-3 w-3" />
-                      {photo ? "Retake" : "Capture"}
+                      {photo ? "صوّر تاني" : "صوّر"}
                     </button>
                     {photo && (
                       <button
@@ -207,8 +208,8 @@ export function SessionReviewGrid({
                         data-testid={`delete-pose-${pose.poseKey}`}
                         onClick={() => void onDeletePhoto(photo.id)}
                         className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-white p-1.5 text-rose-600 hover:bg-rose-50"
-                        title={`Delete ${pose.title}`}
-                        aria-label={`Delete ${pose.title}`}
+                        title={`امسح صورة ${pose.title}`}
+                        aria-label={`امسح صورة ${pose.title}`}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

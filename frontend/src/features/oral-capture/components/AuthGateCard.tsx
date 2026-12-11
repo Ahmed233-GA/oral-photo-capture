@@ -38,7 +38,7 @@ export function AuthGateCard({ apiClient, onAuthenticated }: AuthGateCardProps) 
       if (err instanceof ApiError) {
         setError(err.message);
       } else {
-        setError("Unable to reach the server. Please verify the API is running.");
+        setError("مش قادرين نوصل للسيرفر دلوقتي. اتأكد إن الخدمة شغّالة وجرّب تاني.");
       }
     } finally {
       setSubmitting(false);
@@ -48,13 +48,13 @@ export function AuthGateCard({ apiClient, onAuthenticated }: AuthGateCardProps) 
   return (
     <div className="mx-auto w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
       <div className="mb-6 flex items-center gap-3">
-        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-clinical-50 text-clinical-700">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-clinical-50 text-clinical-700">
           <ShieldCheck className="h-6 w-6" />
         </div>
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">Patient Verification</h2>
+          <h2 className="text-lg font-semibold text-slate-900">تأكيد حساب المريض</h2>
           <p className="text-sm text-slate-500">
-            Your oral photos are stored privately under your account.
+            صور أسنانك بتتحفظ بشكل خاص وآمن على حسابك بس.
           </p>
         </div>
       </div>
@@ -73,7 +73,7 @@ export function AuthGateCard({ apiClient, onAuthenticated }: AuthGateCardProps) 
               : "text-slate-600 hover:text-slate-900"
           }`}
         >
-          Create Account
+          حساب جديد
         </button>
         <button
           type="button"
@@ -88,7 +88,7 @@ export function AuthGateCard({ apiClient, onAuthenticated }: AuthGateCardProps) 
               : "text-slate-600 hover:text-slate-900"
           }`}
         >
-          Sign In
+          تسجيل الدخول
         </button>
       </div>
 
@@ -109,10 +109,10 @@ export function AuthGateCard({ apiClient, onAuthenticated }: AuthGateCardProps) 
               htmlFor="patient-full-name"
               className="mb-1.5 block text-sm font-medium text-slate-700"
             >
-              Full Name
+              الاسم بالكامل
             </label>
             <div className="relative">
-              <UserIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <UserIcon className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 id="patient-full-name"
                 data-testid="auth-full-name"
@@ -122,8 +122,8 @@ export function AuthGateCard({ apiClient, onAuthenticated }: AuthGateCardProps) 
                 maxLength={120}
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                placeholder="e.g. Sara Hassan"
-                className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-clinical-600 focus:ring-2 focus:ring-clinical-100"
+                placeholder="مثال: سارة حسن"
+                className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-3 pr-10 text-sm text-slate-900 outline-none transition focus:border-clinical-600 focus:ring-2 focus:ring-clinical-100"
               />
             </div>
           </div>
@@ -134,19 +134,20 @@ export function AuthGateCard({ apiClient, onAuthenticated }: AuthGateCardProps) 
             htmlFor="patient-email"
             className="mb-1.5 block text-sm font-medium text-slate-700"
           >
-            Email Address
+            البريد الإلكتروني
           </label>
           <div className="relative">
-            <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Mail className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               id="patient-email"
               data-testid="auth-email"
               type="email"
+              dir="ltr"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="patient@example.com"
-              className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-clinical-600 focus:ring-2 focus:ring-clinical-100"
+              placeholder="name@example.com"
+              className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-3 pr-10 text-right text-sm text-slate-900 outline-none transition focus:border-clinical-600 focus:ring-2 focus:ring-clinical-100"
             />
           </div>
         </div>
@@ -156,10 +157,10 @@ export function AuthGateCard({ apiClient, onAuthenticated }: AuthGateCardProps) 
             htmlFor="patient-password"
             className="mb-1.5 block text-sm font-medium text-slate-700"
           >
-            Password
+            كلمة السر
           </label>
           <div className="relative">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Lock className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               id="patient-password"
               data-testid="auth-password"
@@ -168,8 +169,8 @@ export function AuthGateCard({ apiClient, onAuthenticated }: AuthGateCardProps) 
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 8 characters"
-              className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-clinical-600 focus:ring-2 focus:ring-clinical-100"
+              placeholder="على الأقل 8 حروف أو أرقام"
+              className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-3 pr-10 text-sm text-slate-900 outline-none transition focus:border-clinical-600 focus:ring-2 focus:ring-clinical-100"
             />
           </div>
         </div>
@@ -181,10 +182,10 @@ export function AuthGateCard({ apiClient, onAuthenticated }: AuthGateCardProps) 
           className="w-full rounded-xl bg-clinical-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-clinical-800 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting
-            ? "Please wait..."
+            ? "ثانية واحدة..."
             : mode === "register"
-              ? "Create Account & Start Capture"
-              : "Sign In & Continue"}
+              ? "اعمل حساب وابدأ التصوير"
+              : "ادخل وكمّل التصوير"}
         </button>
       </form>
     </div>

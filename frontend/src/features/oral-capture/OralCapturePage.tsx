@@ -135,7 +135,7 @@ export function OralCapturePage({
       } else if (err instanceof ApiError) {
         setErrorMessage(err.message);
       } else {
-        setErrorMessage("Could not connect to the Oral Photo Capture API.");
+        setErrorMessage("مش قادرين نتواصل مع سيرفر التصوير دلوقتي.");
       }
     } finally {
       setLoadingSession(false);
@@ -175,7 +175,7 @@ export function OralCapturePage({
     }
     setStoredToken(tokenResponse.access_token);
     setUser(tokenResponse.user);
-    setStatusMessage(`Signed in as ${tokenResponse.user.full_name}.`);
+    setStatusMessage(`أهلاً بيك يا ${tokenResponse.user.full_name}، سجّلت دخولك بنجاح.`);
   }
 
   function handleAcceptConsent() {
@@ -206,7 +206,7 @@ export function OralCapturePage({
 
       const activeTitle =
         MOUTH_POSES.find((p) => p.poseKey === activePoseKey)?.title ?? activePoseKey;
-      setStatusMessage(`${activeTitle} saved securely.`);
+      setStatusMessage(`تم حفظ صورة «${activeTitle}» بأمان.`);
 
       // Auto-advance to the next uncaptured pose.
       const capturedKeys = new Set(updatedPhotos.map((p) => p.pose_key));
@@ -219,7 +219,7 @@ export function OralCapturePage({
       if (err instanceof ApiError) {
         setErrorMessage(err.message);
       } else {
-        setErrorMessage("Failed to upload photo. Your preview was kept so you can retry.");
+        setErrorMessage("حصلت مشكلة أثناء رفع الصورة. سبنا الصورة قدّامك عشان تقدر تجرّب تاني.");
       }
       return false;
     } finally {
@@ -238,9 +238,9 @@ export function OralCapturePage({
         ...session,
         photos: session.photos.filter((p) => p.id !== photoId),
       });
-      setStatusMessage("Photo removed.");
+      setStatusMessage("اتمسحت الصورة بنجاح.");
     } catch (err) {
-      setErrorMessage(err instanceof ApiError ? err.message : "Failed to delete photo.");
+      setErrorMessage(err instanceof ApiError ? err.message : "معرفناش نمسح الصورة دلوقتي.");
     }
   }
 
@@ -253,10 +253,10 @@ export function OralCapturePage({
     try {
       const submitted = await apiClient.submitSession(session.id);
       setSession(submitted);
-      setStatusMessage("All oral photos have been submitted successfully.");
+      setStatusMessage("تسلم إيدك! كل صور أسنانك اتبعتت بنجاح.");
       onSessionSubmitted?.(submitted);
     } catch (err) {
-      setErrorMessage(err instanceof ApiError ? err.message : "Failed to submit session.");
+      setErrorMessage(err instanceof ApiError ? err.message : "معرفناش نبعت الصور دلوقتي.");
     } finally {
       setSubmitting(false);
     }
@@ -269,9 +269,9 @@ export function OralCapturePage({
       const created = await apiClient.createOrResumeSession({ force_new: true });
       setSession(created);
       setActivePoseKey(MOUTH_POSES[0].poseKey);
-      setStatusMessage("Started a new capture session.");
+      setStatusMessage("بدأنا جلسة تصوير جديدة.");
     } catch (err) {
-      setErrorMessage(err instanceof ApiError ? err.message : "Failed to create new session.");
+      setErrorMessage(err instanceof ApiError ? err.message : "معرفناش نبدأ جلسة جديدة دلوقتي.");
     }
   }
 
@@ -286,20 +286,20 @@ export function OralCapturePage({
   const capturedSet = new Set(session?.photos.map((p) => p.pose_key) ?? []);
 
   return (
-    <div className="min-h-screen bg-[#F4F8F9]">
+    <div dir="rtl" className="min-h-screen bg-[#F4F8F9]">
       {/* Header */}
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-clinical-700 text-white shadow-sm">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-clinical-700 text-white shadow-sm">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
               <h1 className="text-base font-bold text-slate-900 sm:text-lg">
-                Guided Oral Photo Capture
+                تصوير الأسنان خطوة بخطوة
               </h1>
               <p className="text-xs text-slate-500">
-                Match each clinical reference angle using your camera or photo upload
+                صوّر أسنانك زي الصور الاسترشادية بالكاميرا أو برفع صورة من جهازك
               </p>
             </div>
           </div>
@@ -307,11 +307,15 @@ export function OralCapturePage({
           {isAuthenticated && (
             <div className="flex items-center gap-3">
               {displayName && (
-                <div className="hidden text-right sm:block">
+                <div className="hidden text-left sm:block">
                   <p className="text-sm font-medium text-slate-800" data-testid="user-full-name">
                     {displayName}
                   </p>
-                  {displayEmail && <p className="text-xs text-slate-500">{displayEmail}</p>}
+                  {displayEmail && (
+                    <p dir="ltr" className="text-xs text-slate-500">
+                      {displayEmail}
+                    </p>
+                  )}
                 </div>
               )}
               {!isHostManagedAuth && (
@@ -322,7 +326,7 @@ export function OralCapturePage({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
                 >
                   <LogOut className="h-3.5 w-3.5" />
-                  Sign Out
+                  تسجيل الخروج
                 </button>
               )}
             </div>
@@ -332,14 +336,14 @@ export function OralCapturePage({
 
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
         {!hydrated ? (
-          <div className="py-16 text-center text-sm text-slate-500">Loading workspace...</div>
+          <div className="py-16 text-center text-sm text-slate-500">بنحمّل الصفحة...</div>
         ) : !isAuthenticated ? (
           <div className="py-6">
             <AuthGateCard apiClient={apiClient} onAuthenticated={handleAuthenticated} />
           </div>
         ) : loadingSession || !session ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm">
-            Loading your capture session...
+            بنجهّز جلسة التصوير بتاعتك...
           </div>
         ) : requireConsent && !consentAccepted && session.status !== "submitted" ? (
           <section
@@ -347,23 +351,23 @@ export function OralCapturePage({
             className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
           >
             <div className="mb-4 flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-clinical-50 text-clinical-700">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-clinical-50 text-clinical-700">
                 <ShieldCheck className="h-6 w-6" />
               </div>
               <div>
                 <h2 className="text-lg font-semibold text-slate-900">
-                  Clinical Photo Privacy &amp; Consent
+                  خصوصية الصور والموافقة قبل التصوير
                 </h2>
                 <p className="text-sm text-slate-500">
-                  Please confirm before opening your camera or uploading mouth photos.
+                  أكّد موافقتك الأول قبل ما نفتح الكاميرا أو نرفع صور أسنانك.
                 </p>
               </div>
             </div>
 
             <ul className="mb-5 space-y-2 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
-              <li>• Your oral photos are stored privately under your authenticated account.</li>
-              <li>• Location and device EXIF metadata are automatically removed on upload.</li>
-              <li>• You can retake or delete any photo before clicking Submit.</li>
+              <li>• صور أسنانك بتتحفظ بشكل خاص على حسابك بس ومحدش غيرك يقدر يفتحها.</li>
+              <li>• بنمسح بيانات الموقع ونوع الموبايل تلقائيًا من الصورة أول ما تترفع.</li>
+              <li>• تقدر تعيد أي صورة أو تمسحها براحتك قبل ما تدوس «ابعت الصور».</li>
             </ul>
 
             <label className="mb-5 flex cursor-pointer items-start gap-3 text-sm text-slate-800">
@@ -375,7 +379,7 @@ export function OralCapturePage({
                 className="mt-1 h-4 w-4 rounded border-slate-300 text-clinical-700 focus:ring-clinical-600"
               />
               <span>
-                I consent to capturing and uploading these oral photos for dental assessment.
+                موافق إني أصوّر وأرفع صور أسناني عشان التقييم الطبي.
               </span>
             </label>
 
@@ -386,7 +390,7 @@ export function OralCapturePage({
               onClick={handleAcceptConsent}
               className="w-full rounded-xl bg-clinical-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-clinical-800 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
             >
-              Continue to Guided Capture
+              كمّل وابدأ التصوير
             </button>
           </section>
         ) : (
@@ -407,22 +411,24 @@ export function OralCapturePage({
                 data-testid="workspace-status"
                 className="flex items-center gap-2 rounded-xl border border-clinical-200 bg-clinical-50 px-4 py-3 text-sm font-medium text-clinical-900"
               >
-                <ShieldCheck className="h-4 w-4 text-clinical-700" />
+                <ShieldCheck className="h-4 w-4 shrink-0 text-clinical-700" />
                 <span>{statusMessage}</span>
               </div>
             )}
 
             {/* Step Progress Stepper */}
             <nav
-              aria-label="Mouth angle progress"
+              aria-label="خطوات تصوير الأسنان"
               className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
             >
               <div className="mb-3 flex items-center justify-between text-xs font-medium text-slate-500">
-                <span>Guided Angles ({capturedSet.size}/{REQUIRED_POSE_COUNT} complete)</span>
                 <span>
-                  Status:{" "}
+                  الزوايا المطلوبة ({capturedSet.size} من {REQUIRED_POSE_COUNT} خلصوا)
+                </span>
+                <span>
+                  الحالة:{" "}
                   <strong className="text-clinical-800">
-                    {session.status === "submitted" ? "Submitted" : "In Progress"}
+                    {session.status === "submitted" ? "تم الإرسال" : "لسه شغّال عليها"}
                   </strong>
                 </span>
               </div>
@@ -436,7 +442,7 @@ export function OralCapturePage({
                       type="button"
                       data-testid={`step-btn-${pose.poseKey}`}
                       onClick={() => setActivePoseKey(pose.poseKey)}
-                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
+                      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-right text-xs font-semibold transition ${
                         isCurrent
                           ? "border-clinical-600 bg-clinical-50 text-clinical-900 shadow-sm"
                           : done

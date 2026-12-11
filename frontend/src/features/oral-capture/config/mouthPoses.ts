@@ -13,14 +13,14 @@ import type { MouthPoseConfig } from "../types";
 export const MOUTH_POSES: MouthPoseConfig[] = [
   {
     poseKey: "front_bite",
-    title: "Front Bite",
-    shortLabel: "Front",
+    title: "العضة الأمامية",
+    shortLabel: "أمامي",
     patientInstruction:
-      "Bite down gently on your back teeth, smile wide to pull your lips back, and face the camera straight on.",
+      "عضّ براحة على أسنانك اللي ورا، وابتسم جامد عشان شفايفك ترجع لورا، وبصّ للكاميرا عدل.",
     tips: [
-      "Keep upper and lower teeth touching gently",
-      "Center your front teeth inside the dashed frame",
-      "Use bright front-facing lighting",
+      "خلّي الأسنان اللي فوق واللي تحت لامسين بعض بالراحة",
+      "خلّي أسنانك الأمامية في نص الإطار المتقطّع",
+      "استخدم إضاءة كويسة قدام وشك",
     ],
     guideImageUrl: "/guides/front-bite.svg",
     required: true,
@@ -29,14 +29,14 @@ export const MOUTH_POSES: MouthPoseConfig[] = [
   },
   {
     poseKey: "upper_arch",
-    title: "Upper Arch",
-    shortLabel: "Upper",
+    title: "الفك العلوي",
+    shortLabel: "علوي",
     patientInstruction:
-      "Tilt your head back slightly, open wide, and aim the camera upward so the biting surface of your upper teeth is visible.",
+      "ارفع راسك لورا شوية، وافتح بقّك على الآخر، ووجّه الكاميرا لفوق عشان صف أسنانك اللي فوق كله يبان.",
     tips: [
-      "Keep lips clear of the upper teeth",
-      "Include back molars if possible",
-      "Hold steady until the image is sharp",
+      "ابعد شفايفك عن الأسنان اللي فوق عشان تبان كلها",
+      "حاول تجيب الضروس اللي ورا في الصورة على قد ما تقدر",
+      "ثبّت إيدك ثانية عشان الصورة تطلع واضحة",
     ],
     guideImageUrl: "/guides/upper-arch.svg",
     required: true,
@@ -45,14 +45,14 @@ export const MOUTH_POSES: MouthPoseConfig[] = [
   },
   {
     poseKey: "lower_arch",
-    title: "Lower Arch",
-    shortLabel: "Lower",
+    title: "الفك السفلي",
+    shortLabel: "سفلي",
     patientInstruction:
-      "Tuck your chin slightly down, open wide, relax your tongue back, and aim the camera down at your lower teeth.",
+      "نزّل دقنك لتحت شوية، وافتح بقّك على الآخر، وريّح لسانك لورا، ووجّه الكاميرا لتحت ناحية أسنانك اللي تحت.",
     tips: [
-      "Rest your tongue behind your lower teeth",
-      "Keep the full lower arch inside the guide",
-      "Avoid casting a shadow over the teeth",
+      "رجّع لسانك بالراحة ورا الأسنان اللي تحت",
+      "خلّي قوس الفك السفلي كله جوّه الإطار",
+      "ابعد الموبايل شوية عشان ميعملش ضل على الأسنان",
     ],
     guideImageUrl: "/guides/lower-arch.svg",
     required: true,
@@ -61,14 +61,14 @@ export const MOUTH_POSES: MouthPoseConfig[] = [
   },
   {
     poseKey: "left_buccal",
-    title: "Left Side Bite",
-    shortLabel: "Left",
+    title: "الجنب الشمال",
+    shortLabel: "شمال",
     patientInstruction:
-      "Keep your teeth biting together, turn slightly to the right, and gently pull your left cheek back to show your left side teeth.",
+      "خلّي أسنانك قافلة على بعض، ولفّ وشك يمين شوية، وشد خدّك الشمال بالراحة لورا عشان أسنان الجنب الشمال تبان.",
     tips: [
-      "Keep back teeth biting together naturally",
-      "Pull the left corner of your mouth back gently",
-      "Aim straight at the left side teeth",
+      "خلّي ضروسك قافلة على بعض بشكل طبيعي",
+      "شد طرف شفايفك الشمال بالراحة لورا",
+      "وجّه الكاميرا عدل على أسنان الجنب الشمال",
     ],
     guideImageUrl: "/guides/left-buccal.svg",
     required: true,
@@ -77,14 +77,14 @@ export const MOUTH_POSES: MouthPoseConfig[] = [
   },
   {
     poseKey: "right_buccal",
-    title: "Right Side Bite",
-    shortLabel: "Right",
+    title: "الجنب اليمين",
+    shortLabel: "يمين",
     patientInstruction:
-      "Keep your teeth biting together, turn slightly to the left, and gently pull your right cheek back to show your right side teeth.",
+      "خلّي أسنانك قافلة على بعض، ولفّ وشك شمال شوية، وشد خدّك اليمين بالراحة لورا عشان أسنان الجنب اليمين تبان.",
     tips: [
-      "Keep back teeth biting together naturally",
-      "Pull the right corner of your mouth back gently",
-      "Aim straight at the right side teeth",
+      "خلّي ضروسك قافلة على بعض بشكل طبيعي",
+      "شد طرف شفايفك اليمين بالراحة لورا",
+      "وجّه الكاميرا عدل على أسنان الجنب اليمين",
     ],
     guideImageUrl: "/guides/right-buccal.svg",
     required: true,

@@ -25,7 +25,7 @@
   </g>
   <!-- Direction arrow pointing left -->
   <path d="M108 62 L72 62 M82 54 L72 62 L82 70" stroke="#0F766E" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <text x="122" y="66" fill="#0F766E" font-family="system-ui, sans-serif" font-size="12" font-weight="600">PULL LEFT CHEEK BACK</text>
-  <rect x="132" y="264" width="216" height="28" rx="14" fill="#0F766E"/>
-  <text x="240" y="283" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="600">LEFT SIDE BITE — TEETH CLOSED</text>
+  <text x="122" y="66" fill="#0F766E" font-family="Tahoma, Arial, sans-serif" font-size="13" font-weight="700">شد خدّك الشمال لورا</text>
+  <rect x="124" y="264" width="232" height="28" rx="14" fill="#0F766E"/>
+  <text x="240" y="283" text-anchor="middle" fill="#FFFFFF" font-family="Tahoma, Arial, sans-serif" font-size="13" font-weight="700">الجنب الشمال — الأسنان قافلة</text>
 </svg>

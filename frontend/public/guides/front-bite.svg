@@ -29,6 +29,6 @@
     <rect x="296" y="156" width="24" height="44" rx="7"/>
     <rect x="323" y="156" width="23" height="40" rx="7"/>
   </g>
-  <rect x="148" y="264" width="184" height="28" rx="14" fill="#0F766E"/>
-  <text x="240" y="283" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="13" font-weight="600">FRONT BITE — STRAIGHT ON</text>
+  <rect x="136" y="264" width="208" height="28" rx="14" fill="#0F766E"/>
+  <text x="240" y="283" text-anchor="middle" fill="#FFFFFF" font-family="Tahoma, Arial, sans-serif" font-size="13" font-weight="700">العضة الأمامية — بصّ عدل</text>
 </svg>

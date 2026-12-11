@@ -333,7 +333,7 @@ async function run() {
     await mobilePage.getByTestId("consent-checkbox").check();
     await mobilePage.getByTestId("consent-continue-btn").click();
 
-    await mobilePage.getByText("Camera permission was denied", { exact: false }).waitFor({
+    await mobilePage.getByTestId("camera-error-msg").waitFor({
       state: "visible",
       timeout: 15000,
     });
